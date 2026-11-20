@@ -1,0 +1,95 @@
+{
+  "pages": [
+    {
+      "title": "Wurzel",
+      "slug": "root",
+      "visible": true,
+      "menuVisible": true,
+      "password": null,
+      "content": [],
+      "children": [
+        "mwosueqn_0",
+        "mwov6otp_0",
+        "mwovp7sl_2"
+      ],
+      "description": "",
+      "previewImage": "",
+      "metaTitle": "Root SEO Titel",
+      "metaDescription": "",
+      "metaKeywords": [
+        "cms",
+        "portfolio"
+      ],
+      "ogTitle": "",
+      "ogDescription": "Root OG Description",
+      "ogImage": "",
+      "id": "root",
+      "crDate": 1795168043162,
+      "chDate": 1795175925614
+    },
+    {
+      "title": "Testseite",
+      "slug": "testseite",
+      "visible": true,
+      "menuVisible": true,
+      "password": null,
+      "content": [
+        "mwosueve_1",
+        "mwovbqvt_1",
+        "mwot0bpu_0"
+      ],
+      "children": [],
+      "description": "",
+      "previewImage": "",
+      "metaTitle": "",
+      "metaDescription": "",
+      "metaKeywords": [],
+      "ogTitle": "",
+      "ogDescription": "",
+      "ogImage": "",
+      "id": "mwosueqn_0",
+      "crDate": 1795168281119,
+      "chDate": 1795175925614
+    },
+    {
+      "title": "Neue Seite",
+      "slug": "neue-seite",
+      "visible": true,
+      "menuVisible": true,
+      "password": null,
+      "content": [],
+      "children": [],
+      "description": "",
+      "previewImage": "",
+      "metaTitle": "",
+      "metaDescription": "",
+      "metaKeywords": [],
+      "ogTitle": "",
+      "ogDescription": "",
+      "ogImage": "",
+      "id": "mwov6otp_0",
+      "crDate": 1795172213293,
+      "chDate": 1795175925614
+    },
+    {
+      "title": "Neue Seite",
+      "slug": "neue-seite",
+      "visible": true,
+      "menuVisible": true,
+      "password": null,
+      "content": [],
+      "children": [],
+      "description": "",
+      "previewImage": "",
+      "metaTitle": "",
+      "metaDescription": "",
+      "metaKeywords": [],
+      "ogTitle": "",
+      "ogDescription": "",
+      "ogImage": "",
+      "id": "mwovp7sl_2",
+      "crDate": 1795173077685,
+      "chDate": 1795175925614
+    }
+  ]
+}

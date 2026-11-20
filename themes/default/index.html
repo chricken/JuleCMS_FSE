@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JuleCMS FSE</title>
+    <link rel="stylesheet" href="/themes/default/assets/css/styles.css">
+    <link rel="icon" type="image/png" href="/favicon.png">
+</head>
+<body>
+<!-- Wird vom Editor-JS gefüllt: Header, Nav, Main (Blöcke), Footer -->
+<!-- Im Edit-Modus (?edit=true) lädt editor.js, sonst frontend.js -->
+<script>
+    // Entscheidung: Edit-Modus oder normale Ansicht
+    if (new URLSearchParams(location.search).get('edit') === 'true') {
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = '/themes/default/assets/js/editor.js';
+        document.head.appendChild(s);
+    } else {
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = '/themes/default/assets/js/frontend.js';
+        document.head.appendChild(s);
+    }
+</script>
+</body>
+</html>

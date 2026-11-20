@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>JuleCMS – Admin</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 480px;
+            margin: 4rem auto;
+            padding: 2rem;
+            background: #f7f7f7;
+            color: #222;
+        }
+        h1 { font-size: 1.3rem; }
+        .card {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+        label { display: block; font-size: 0.85rem; color: #666; margin-bottom: 0.25rem; }
+        input[type="password"], input[type="text"], select {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            margin-bottom: 0.75rem;
+            font-size: 0.95rem;
+        }
+        button {
+            padding: 0.5rem 1rem;
+            border: none;
+            border-radius: 6px;
+            background: #4a6fa5;
+            color: #fff;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+        button:hover { background: #3a5a8a; }
+        .msg { font-size: 0.85rem; margin-top: 0.5rem; }
+        .msg.ok { color: green; }
+        .msg.err { color: #e53935; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+<h1>JuleCMS Admin</h1>
+
+<div class="card" id="loginCard">
+    <label for="pw">Passwort</label>
+    <input type="password" id="pw" autocomplete="current-password">
+    <button id="loginBtn">Anmelden</button>
+    <div class="msg" id="loginMsg"></div>
+</div>
+
+<div class="card hidden" id="adminCard">
+    <h2 style="font-size:1.1rem;margin-top:0;">Einstellungen</h2>
+
+    <label for="showAdminLink">Admin-Link im Footer anzeigen (showAdminLink)</label>
+    <select id="showAdminLink">
+        <option value="true">Ja</option>
+        <option value="false">Nein</option>
+    </select>
+
+    <label for="theme">Aktives Theme</label>
+    <select id="theme"></select>
+
+    <button id="saveBtn">Speichern</button>
+    <div class="msg" id="saveMsg"></div>
+</div>
+
+<script type="module">
+    const TOKEN_KEY = 'juleToken';
+    const $ = (id) => document.getElementById(id);
+    const msg = (el, text, ok) => {
+        el.textContent = text;
+        el.className = 'msg ' + (ok ? 'ok' : 'err');
+    };
+
+    const authHeaders = () => {
+        const t = localStorage.getItem(TOKEN_KEY);
+        return t ? {Authorization: 'Bearer ' + t} : {};
+    };
+
+    // Beim Laden: Auth-Status prüfen
+    const checkAuth = async () => {
+        try {
+            const res = await fetch('/api/checkAuth', {headers: authHeaders()});
+            const data = await res.json();
+            if (data.authenticated) {
+                $('loginCard').classList.add('hidden');
+                $('adminCard').classList.remove('hidden');
+                await loadSettings();
+            }
+        } catch {}
+    };
+
+    $('loginBtn').addEventListener('click', async () => {
+        msg($('loginMsg'), '', true);
+        try {
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({password: $('pw').value}),
+            });
+            const data = await res.json();
+            if (data.authenticated && data.token) {
+                localStorage.setItem(TOKEN_KEY, data.token);
+                msg($('loginMsg'), 'Erfolgreich angemeldet', true);
+                $('loginCard').classList.add('hidden');
+                $('adminCard').classList.remove('hidden');
+                await loadSettings();
+            } else {
+                msg($('loginMsg'), data.msg || 'Falsches Passwort', false);
+            }
+        } catch (e) {
+            msg($('loginMsg'), String(e), false);
+        }
+    });
+
+    const loadSettings = async () => {
+        const res = await fetch('/api/settings', {headers: authHeaders()});
+        const data = await res.json();
+        const s = data.payload || {};
+        $('showAdminLink').value = s.showAdminLink !== false ? 'true' : 'false';
+
+        const themesRes = await fetch('/api/themes', {headers: authHeaders()});
+        const themesData = await themesRes.json();
+        const sel = $('theme');
+        sel.innerHTML = '';
+        (themesData.payload || []).forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t + (t === themesData.active ? ' (aktiv)' : '');
+            if (t === themesData.active) opt.selected = true;
+            sel.appendChild(opt);
+        });
+    };
+
+    $('saveBtn').addEventListener('click', async () => {
+        msg($('saveMsg'), '', true);
+        try {
+            await fetch('/api/saveSettings', {
+                method: 'POST',
+                headers: {...authHeaders(), 'Content-Type': 'application/json'},
+                body: JSON.stringify({key: 'showAdminLink', value: $('showAdminLink').value === 'true'}),
+            });
+            const themeChanged = $('theme').value;
+            await fetch('/api/selectTheme', {
+                method: 'POST',
+                headers: {...authHeaders(), 'Content-Type': 'application/json'},
+                body: JSON.stringify({theme: themeChanged}),
+            });
+            msg($('saveMsg'), 'Gespeichert', true);
+        } catch (e) {
+            msg($('saveMsg'), String(e), false);
+        }
+    });
+
+    checkAuth();
+</script>
+</body>
+</html>

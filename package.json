@@ -1,0 +1,21 @@
+{
+  "name": "julecms-fse",
+  "version": "2.0.0",
+  "description": "JuleCMS mit Full Site Editing (Gutenberg-Style) – Static Site Generation + Live-Editor",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "serve": "node server.js"
+  },
+  "keywords": ["cms", "fse", "ssg", "vanilla-js"],
+  "author": "C. Heisch",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.2.1",
+    "formidable": "^3.5.4",
+    "jimp": "^1.6.1",
+    "nodemailer": "^10.5.0",
+    "node-forge": "^1.3.1"
+  }
+}

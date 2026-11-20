@@ -1,0 +1,18 @@
+{
+  "id": "mwot0bpu_0",
+  "title": "Zwei Spalten",
+  "type": "columns",
+  "content": "",
+  "images": [],
+  "links": [],
+  "tags": [],
+  "children": [
+    "mwot0bst_1",
+    "mwot0bvf_2"
+  ],
+  "settings": {
+    "count": 2
+  },
+  "visible": true,
+  "chDate": 1795168557519
+}
