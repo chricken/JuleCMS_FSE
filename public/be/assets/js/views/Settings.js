@@ -6,19 +6,21 @@ import dom from '../dom.js';
 import ajax from '../ajax.js';
 import lang from '../lang.js';
 import {openModal} from '../modal.js';
+import {makeClearable} from '../helpers.js';
 
 export const openSettingsModal = async () => {
     const res = await ajax.loadSettings();
     const s = res.payload || {};
     const {body} = openModal({title: lang.t('settings'), wide: true});
 
-    const form = dom.create({parent: body, tagName: 'form', cssClassName: 'settings-form'});
+    const form = dom.create({parent: body, tagName: 'form', cssClassName: 'form settings-form'});
 
     // Helper für Felder
     const field = (label, input) => {
-        const wrap = dom.create({parent: form, cssClassName: 'settings-field'});
-        dom.create({parent: wrap, tagName: 'label', text: label});
+        const wrap = dom.create({parent: form, cssClassName: 'form-field settings-field'});
+        dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: label});
         wrap.append(input);
+        makeClearable(input);
         return input;
     };
 
@@ -66,8 +68,9 @@ export const openSettingsModal = async () => {
     const llmKey = field('API Key', dom.create({tagName: 'input', type: 'password', cssClassName: 'input', attr: {placeholder: s.llm?.apiKey === '***' ? '***' : ''}}));
 
     // Speichern
+    const actions = dom.create({parent: form, cssClassName: 'form-actions'});
     dom.create({
-        parent: form, tagName: 'button', type: 'submit', cssClassName: 'btn btn-primary', text: lang.t('save'),
+        parent: actions, tagName: 'button', type: 'submit', cssClassName: 'btn btn-primary', text: lang.t('save'),
     });
 
     form.addEventListener('submit', async (e) => {

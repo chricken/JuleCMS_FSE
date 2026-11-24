@@ -6,6 +6,8 @@ import dom from './dom.js';
 import ajax from './ajax.js';
 import lang from './lang.js';
 import {openModal} from './modal.js';
+import {iconButton, textButton} from './icons.js';
+import {shortFilename, makeClearable} from './helpers.js';
 
 // ---------- System-Fileselect ----------
 export const openFileSelect = ({accept = 'image/*,video/*', multiple = true}) => new Promise((resolve) => {
@@ -23,7 +25,7 @@ export const openFileSelect = ({accept = 'image/*,video/*', multiple = true}) =>
 const WatermarkPicker = ({selected, onChange}) => {
     const wrap = dom.create({cssClassName: 'wm-picker'});
     const toggle = dom.create({
-        parent: wrap, tagName: 'button', type: 'button', cssClassName: 'wm-picker-toggle btn btn-small',
+        parent: wrap, tagName: 'button', type: 'button', cssClassName: 'wm-picker-toggle btn btn-sm',
         attr: {type: 'button'},
     });
     let open = false;
@@ -84,8 +86,34 @@ export const openUploadModal = ({files, onDone}) => {
 
     const grid = dom.create({parent: body, cssClassName: 'upload-grid'});
 
+    // Modal-Titel aktualisieren (Anzahl verbleibender Karten)
+    const updateTitle = () => {
+        const h2 = body.closest('.modal')?.querySelector('.modal-header h2');
+        if (h2) h2.textContent = `${lang.t('upload')} (${metas.length})`;
+    };
+
     metas.forEach((meta, i) => {
         const card = dom.create({parent: grid, cssClassName: 'upload-card', attr: {'data-index': i}});
+
+        // X-Button oben rechts im Bild: Karte + Medium entfernen (Styleguide: .overlay-actions + icon-btn-overlay)
+        const cardActions = dom.create({parent: card, cssClassName: 'overlay-actions'});
+        iconButton({
+            parent: cardActions, icon: 'close', variant: 'overlay danger',
+            title: lang.t('removeBlock') || 'Entfernen',
+            onClick: () => {
+                const idx = metas.indexOf(meta);
+                if (idx >= 0) metas.splice(idx, 1);
+                card.remove();
+                updateTitle();
+                if (metas.length === 0) {
+                    dom.clear(grid);
+                    dom.create({parent: grid, cssClassName: 'upload-empty', text: lang.t('noResults') || 'Keine Dateien mehr'});
+                    uploadBtn.disabled = true;
+                    uploadBtn.classList.add('hidden');
+                }
+            },
+        });
+
         // Vorschau (Bild) oder Datei-Icon
         if (meta.file.type.startsWith('image/')) {
             const url = URL.createObjectURL(meta.file);
@@ -93,15 +121,15 @@ export const openUploadModal = ({files, onDone}) => {
         } else {
             dom.create({parent: card, cssClassName: 'upload-thumb upload-file-icon', text: '🎬 ' + meta.file.type});
         }
-        dom.create({parent: card, tagName: 'span', cssClassName: 'upload-filename', text: meta.file.name});
+        dom.create({parent: card, tagName: 'span', cssClassName: 'upload-filename', text: shortFilename(meta.file.name), attr: {title: meta.file.name}});
 
-        const titleIn = dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-small', attr: {placeholder: lang.t('title'), value: meta.title}});
+        const titleIn = makeClearable(dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-sm', attr: {placeholder: lang.t('title'), value: meta.title}}));
         titleIn.addEventListener('input', () => { meta.title = titleIn.value; });
-        const descIn = dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-small', attr: {placeholder: 'Description'}});
+        const descIn = makeClearable(dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-sm', attr: {placeholder: 'Description'}}));
         descIn.addEventListener('input', () => { meta.description = descIn.value; });
-        const altIn = dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-small', attr: {placeholder: 'Alt-Text'}});
+        const altIn = makeClearable(dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-sm', attr: {placeholder: 'Alt-Text'}}));
         altIn.addEventListener('input', () => { meta.altName = altIn.value; });
-        const tagsIn = dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-small', attr: {placeholder: lang.t('tags')}});
+        const tagsIn = makeClearable(dom.create({parent: card, tagName: 'input', type: 'text', cssClassName: 'input input-sm', attr: {placeholder: lang.t('tags')}}));
         tagsIn.addEventListener('input', () => { meta.tags = tagsIn.value; });
 
         const wmPicker = WatermarkPicker({
@@ -116,27 +144,26 @@ export const openUploadModal = ({files, onDone}) => {
     const progressWrap = dom.create({parent: footer, cssClassName: 'upload-progress hidden'});
     const progressBar = dom.create({parent: progressWrap, cssClassName: 'upload-progress-bar'});
     const progressText = dom.create({parent: progressWrap, cssClassName: 'upload-progress-text', text: '0%'});
-    const uploadBtn = dom.create({
-        parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
-        text: lang.t('upload'),
-        listeners: {
-            click: async () => {
-                uploadBtn.disabled = true;
-                progressWrap.classList.remove('hidden');
-                try {
-                    const ids = await uploadFiles({metas, onProgress: (pct) => {
-                        progressBar.style.width = pct + '%';
-                        progressText.textContent = Math.round(pct) + '%';
-                    }});
-                    close();
-                    onDone?.(ids);
-                } catch (err) {
-                    console.error('Upload-Fehler:', err);
-                    if (window.juleError) window.juleError('Upload: ' + err.message);
-                    uploadBtn.disabled = false;
-                }
-            },
-        },
+    const uploadBtn = textButton({
+        parent: footer, icon: 'upload', text: lang.t('upload'), variant: 'primary',
+        onClick: null,
+        attr: {},
+    });
+    uploadBtn.addEventListener('click', async () => {
+        uploadBtn.disabled = true;
+        progressWrap.classList.remove('hidden');
+        try {
+            const ids = await uploadFiles({metas, onProgress: (pct) => {
+                progressBar.style.width = pct + '%';
+                progressText.textContent = Math.round(pct) + '%';
+            }});
+            close();
+            onDone?.(ids);
+        } catch (err) {
+            console.error('Upload-Fehler:', err);
+            if (window.juleError) window.juleError('Upload: ' + err.message);
+            uploadBtn.disabled = false;
+        }
     });
 };
 

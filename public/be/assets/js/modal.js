@@ -4,6 +4,8 @@
 import dom from './dom.js';
 import ajax from './ajax.js';
 import lang from './lang.js';
+import {iconButton, setIcon} from './icons.js';
+import {makeClearable} from './helpers.js';
 
 let modalRoot = null;
 
@@ -25,11 +27,10 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
         attr: {contenteditable: 'false'},
     });
     const header = dom.create({parent: modal, cssClassName: 'modal-header'});
-    dom.create({parent: header, tagName: 'h2', text: title});
-    dom.create({
-        parent: header, tagName: 'button', cssClassName: 'modal-close', content: '✕',
-        attr: {title: lang.t('close')},
-        listeners: {click: () => closeModal()},
+    dom.create({parent: header, tagName: 'h2', cssClassName: 'modal-title', text: title});
+    iconButton({
+        parent: header, icon: 'close', title: lang.t('close'), extraCls: 'modal-close',
+        onClick: () => closeModal(),
     });
     const body = dom.create({parent: modal, cssClassName: 'modal-body'});
     if (typeof content === 'string') body.innerHTML = content;
@@ -54,16 +55,16 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
 // ---------- Login-Modal ----------
 export const openLoginModal = ({passwordSet = true, onSuccess}) => {
     const {body, close} = openModal({title: lang.t('login')});
-    const form = dom.create({parent: body, tagName: 'form', cssClassName: 'login-form'});
+    const form = dom.create({parent: body, tagName: 'form', cssClassName: 'form login-form'});
 
     if (!passwordSet) {
         dom.create({parent: form, tagName: 'p', text: 'Noch kein Passwort gesetzt – jetzt anlegen:'});
     }
 
-    const input = dom.create({
+    const input = makeClearable(dom.create({
         parent: form, tagName: 'input', type: 'password', cssClassName: 'input',
         attr: {placeholder: lang.t('password'), required: 'required', autocomplete: 'current-password'},
-    });
+    }));
     const err = dom.create({parent: form, cssClassName: 'form-error hidden'});
     const btn = dom.create({
         parent: form, tagName: 'button', type: 'submit', cssClassName: 'btn btn-primary',

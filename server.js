@@ -50,7 +50,7 @@ const resolvePage = async (req, res, next) => {
     const isEdit = url.searchParams.get('edit') === 'true';
 
     // Spezialpfade nicht abfangen
-    if (path.startsWith('/api/') || path.startsWith('/be/') || path.startsWith('/assets/') || path === '/favicon.png') {
+    if (path.startsWith('/api/') || path.startsWith('/be/') || path.startsWith('/assets/') || path.startsWith('/favicon.')) {
         return next();
     }
 
