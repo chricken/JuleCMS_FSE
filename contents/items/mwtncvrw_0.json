@@ -1,5 +1,5 @@
 {
-  "title": "",
+  "title": "Eine Slideshow",
   "type": "textImageLeft",
   "content": "Der Text neben der Überschrift.",
   "links": [],
@@ -11,13 +11,20 @@
     "mwtnf5br_11",
     "mwtnkkq5_18",
     "mwtnkouj_19",
-    "mwtnkqfy_20"
+    "mwtnkqfy_20",
+    "mwx6cahf_0",
+    "mwx6cahh_1",
+    "mwx6cahn_2",
+    "mwx6cahs_3",
+    "mwx6cahs_4"
   ],
   "tags": [],
   "children": [],
-  "settings": {},
+  "settings": {
+    "slideshow": false
+  },
   "layout": "",
   "id": "mwtncvrw_0",
   "crDate": 1795461396188,
-  "chDate": 1795497945787
+  "chDate": 1795674695236
 }

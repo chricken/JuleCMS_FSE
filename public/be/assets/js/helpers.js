@@ -41,6 +41,31 @@ export const makeClearable = (input) => {
     return input;
 };
 
+// Checkbox als Switch umwandeln: makeSwitch(input, 'Sichtbar')
+// Kompakter Inline-Switch (shadcn-inspiriert): grauer Track bei "aus", primary bei "an".
+export const makeSwitch = (input, labelText = '') => {
+    if (!input || input.dataset.switch) return input;
+    input.dataset.switch = '1';
+    const box = document.createElement('div');
+    box.className = 'switch-box';
+    input.parentNode.insertBefore(box, input);
+    if (labelText) {
+        const legend = document.createElement('span');
+        legend.className = 'switch-box-label';
+        legend.textContent = labelText;
+        box.appendChild(legend);
+    }
+    const label = document.createElement('label');
+    label.className = 'switch';
+    box.appendChild(label);
+    label.appendChild(input);
+    const track = document.createElement('span');
+    track.className = 'switch-track';
+    track.setAttribute('aria-hidden', 'true');
+    label.appendChild(track);
+    return input;
+};
+
 // Dateinamen gekürzt anzeigen: erste `max` Zeichen + "…" + Suffix (Endung).
 // Voller Name bleibt per title-Attribut als Tooltip verfügbar.
 // Beispiel: "mwtnxmg6_1_2200.png" -> "mwtnxmg6_1_2200….png" (max=15)

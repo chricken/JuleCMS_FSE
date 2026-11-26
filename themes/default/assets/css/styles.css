@@ -41,34 +41,62 @@ img { max-width: 100%; height: auto; }
 }
 .site-title { margin: 0; font-size: 1.5rem; }
 .site-title a { color: var(--color-text); }
+/* ---------- Navigation ----------
+   Ebene 1 (nav-level-0): horizontal. Ebene 2 (nav-level-1): eigene Zeile UNTER Ebene 1
+   (Kinder der aktiven Seite). Ab Ebene 3: nested, vertikal eingerückt.
+   Keine Hover-Dropdowns. Mobil (<768px): Hamburger-Menü. */
+.main-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; flex: 1; }
 .main-nav ul {
     display: flex;
+    flex-wrap: wrap;
     gap: 1rem;
     list-style: none;
     margin: 0;
     padding: 0;
 }
-/* Untermenüs: verschachtelte Ebenen als Hover-Dropdown */
-.main-nav li { position: relative; }
-.main-nav .nav-sub {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    flex-direction: column;
-    gap: 0.25rem;
-    min-width: 180px;
-    background: var(--color-bg);
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    padding: 0.4rem;
-    box-shadow: var(--shadow);
-    z-index: 100;
+.main-nav .nav-level-0 { font-weight: 500; }
+/* Ebene 2: zweite Zeile unter der ersten */
+.main-nav .nav-level-1 {
+    flex-basis: 100%;
+    gap: 0.9rem;
+    font-size: 0.85rem;
+    border-top: 1px solid var(--color-border);
+    padding-top: 0.35rem;
+    margin-top: 0.1rem;
 }
-.main-nav li:hover > .nav-sub { display: flex; }
-.main-nav .nav-sub .nav-sub { top: 0; left: 100%; }
+.main-nav .nav-level-1 > li > a { color: var(--color-muted); }
+/* Ab Ebene 3: nested, vertikal mit Einzug + Leitlinie */
+.main-nav .nav-level-1 ul {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    margin: 0.2rem 0 0.2rem 0.2rem;
+    padding: 0 0 0 0.7rem;
+    border-left: 2px solid var(--color-border);
+    border-top: none;
+    font-size: 0.82rem;
+}
 .main-nav a.active { font-weight: bold; text-decoration: underline; }
 .main-nav a.ancestor { font-weight: 600; }
+/* Hamburger (nur mobil sichtbar) */
+.nav-toggle { display: none; }
+@media (max-width: 768px) {
+    .nav-toggle {
+        display: inline-flex;
+        width: 2.2rem; height: 2.2rem;
+        align-items: center; justify-content: center;
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius);
+        background: none;
+        color: var(--color-text);
+        cursor: pointer;
+    }
+    .nav-toggle svg { width: 1.2rem; height: 1.2rem; }
+    .main-nav ul { display: none; flex-direction: column; gap: 0.4rem; width: 100%; }
+    .main-nav.open ul { display: flex; }
+    .main-nav .nav-level-1 { border-top: none; padding-top: 0; padding-left: 1rem; }
+    .main-nav .nav-level-1 ul { border-left: none; padding-left: 1rem; margin-left: 0; }
+}
 .lang-switcher { display: flex; gap: 0.5rem; margin-left: auto; }
 .lang-switcher a {
     padding: 0.2rem 0.5rem;
@@ -104,25 +132,73 @@ img { max-width: 100%; height: auto; }
 .block-image figcaption { color: var(--color-muted); font-size: 0.9rem; margin-top: 0.5rem; }
 .block-img { display: block; border-radius: var(--radius); }
 
+/* Text-Bild-Anordnung laut Block-Name: Left = Bild links, Right = Bild rechts, Bottom = Bild unten */
 .text-image-wrap { display: flex; gap: 1.5rem; align-items: flex-start; }
 .text-image-left { flex-direction: row; }
 .text-image-right { flex-direction: row-reverse; }
-.text-image-bottom { flex-direction: column; }
-.text-image-media { flex: 0 0 40%; }
-.text-image-text { flex: 1; }
+.text-image-bottom { flex-direction: column-reverse; }
+.text-image-media { flex: 0 0 40%; min-width: 0; }
+/* Bei column (bottom) wäre flex-basis 40% die Höhe → kollabiert auf 0. Volle Breite stattdessen. */
+.text-image-bottom .text-image-media { flex: 0 0 auto; width: 100%; }
+/* Mehrere Bilder ohne Slideshow: nebeneinander (left/right in der 40%-Spalte 2 pro Zeile, bottom volle Breite 3 pro Zeile) */
+.text-image-multi .text-image-media { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.text-image-multi.text-image-left .text-image-media img,
+.text-image-multi.text-image-right .text-image-media img { width: calc(50% - 0.25rem); height: auto; border-radius: var(--radius); }
+.text-image-bottom.text-image-multi .text-image-media img { width: calc(33.333% - 0.34rem); height: auto; border-radius: var(--radius); }
+.text-image-text { flex: 1; min-width: 0; }
 
+/* Galerie: CSS-Grid, volle Breite. Spalten/Zeilen kommen serverseitig inline
+   (grid-template-columns / grid-auto-rows). Zellen belegen via grid-column/grid-row. */
 .block-gallery .gallery-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 0.5rem;
+    width: 100%;
 }
-.gallery-item { border-radius: var(--radius); object-fit: cover; aspect-ratio: 1; }
+.gallery-cell {
+    overflow: hidden;
+    border-radius: var(--radius);
+    min-width: 0; min-height: 0;
+}
+.gallery-cell-img {
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: block;
+}
+/* Legacy-Klasse für alte Items ohne cells */
+.gallery-item { border-radius: var(--radius); object-fit: cover; width: 100%; height: 100%; }
 
+/* Slideshow mit Fadeover (Crossfade): alle Slides gestapelt, aktive blendet ein */
 .block-slideshow { position: relative; }
-.slideshow-track { position: relative; overflow: hidden; border-radius: var(--radius); }
-.slide { display: none; }
-.slide.active { display: block; }
-.slide img { width: 100%; }
+.slideshow-track {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius);
+    aspect-ratio: 3 / 2;   /* Fallback, wird serverseitig per aspect-ratio vom 1. Bild überschrieben */
+    background: #eee;
+}
+.slide {
+    position: absolute; inset: 0;
+    opacity: 0;
+    transition: opacity 0.9s ease-in-out;
+}
+.slide.active { opacity: 1; z-index: 1; }
+.slide img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.slide-prev, .slide-next {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+    width: 2.2rem; height: 2.2rem; border-radius: 50%; border: none;
+    background: rgba(0, 0, 0, 0.45); color: #fff;
+    font-size: 1.3rem; line-height: 1; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+}
+.slide-prev { left: 0.6rem; }
+.slide-next { right: 0.6rem; }
+.slide-prev:hover, .slide-next:hover { background: var(--color-primary); }
+/* Eingebettete Slideshow (in textImage* bei mehreren Bildern): kompaktere Pfeile */
+.slideshow-embedded .slide-prev, .slideshow-embedded .slide-next {
+    width: 1.8rem; height: 1.8rem; font-size: 1rem;
+}
+.slideshow-embedded .slideshow-track { aspect-ratio: 4 / 3; }
 
 .block-columns .columns-row {
     display: grid;

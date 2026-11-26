@@ -106,6 +106,7 @@ Kanonischer Aufbau pro Feld:
 | `.input` | alle Eingaben: text, email, password, number, search, textarea, select – `padding:.5rem`, Border, Radius, `font-size:.95rem` |
 | `.input-sm` | kompakte Variante (Upload-Karten) |
 | `.checkbox-label` | Checkbox + Text in einer Zeile |
+| `.switch-box` | gerahmter Container für **alle** Checkboxen – via `makeSwitch(input, label)` aus `helpers.js`: Legende (`.switch-box-label`) links, Switch rechts in einer Zeile; Hintergrund rot (`--color-danger`) bei „aus“, grün (`--color-success`) bei „an“ via `:has(input:checked)`; im Track (`.switch-track`) steht „an“/„aus“ via `::before` + `attr(data-on/data-off)` (lokalisiert aus `lang.t('on'/'off')`), Knopf gleitet per `::after` |
 | `.form-actions` | Footer: rechtsbündige Buttons, `border-top`, padding-top |
 | `.info-bar` | graue Info-Leiste oben im Modal (ID, Datum …), monospace, klein |
 
@@ -114,6 +115,8 @@ Regeln:
 - Lange technische Werte (Dateiname, ID) immer klein + umbrechbar
   (`.form-hint--file` mit `word-break: break-all`).
 - Keine `margin-bottom` auf Inputs selbst – Abstand kommt vom `.form`-gap.
+- An/aus-Zustände (Sichtbar, Menü, Admin-Link …) immer als Switch via
+  `makeSwitch(checkbox, labelText)` – nie als rohe Checkbox.
 
 ---
 

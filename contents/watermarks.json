@@ -1,1 +1,110 @@
-{}
+{
+  "mwxxit37_0": {
+    "title": "Copy",
+    "filename": "mwxxit37_0.png",
+    "description": "",
+    "opacity": 80,
+    "blendMode": "normal",
+    "tiling": false,
+    "size": 10,
+    "position": "bottom-right",
+    "resized": [
+      {
+        "filename": "mwxxit37_0_300.png",
+        "width": 300
+      },
+      {
+        "filename": "mwxxit37_0_150.png",
+        "width": 150
+      },
+      {
+        "filename": "mwxxit37_0_80.png",
+        "width": 80
+      }
+    ],
+    "id": "mwxxit37_0",
+    "crDate": 1795720333817,
+    "chDate": 1795720823916
+  },
+  "mwxxit3a_2": {
+    "title": "Apparat",
+    "filename": "mwxxit3a_2.png",
+    "description": "",
+    "opacity": 80,
+    "blendMode": "normal",
+    "tiling": false,
+    "size": 20,
+    "position": "bottom-right",
+    "resized": [
+      {
+        "filename": "mwxxit3a_2_300.png",
+        "width": 300
+      },
+      {
+        "filename": "mwxxit3a_2_150.png",
+        "width": 150
+      },
+      {
+        "filename": "mwxxit3a_2_80.png",
+        "width": 80
+      }
+    ],
+    "id": "mwxxit3a_2",
+    "crDate": 1795720333817,
+    "chDate": 1795720815520
+  },
+  "mwxxit39_1": {
+    "title": "Kreuze",
+    "filename": "mwxxit39_1.png",
+    "description": "",
+    "opacity": 80,
+    "blendMode": "normal",
+    "tiling": true,
+    "size": 10,
+    "position": "center",
+    "resized": [
+      {
+        "filename": "mwxxit39_1_300.png",
+        "width": 300
+      },
+      {
+        "filename": "mwxxit39_1_150.png",
+        "width": 150
+      },
+      {
+        "filename": "mwxxit39_1_80.png",
+        "width": 80
+      }
+    ],
+    "id": "mwxxit39_1",
+    "crDate": 1795720333817,
+    "chDate": 1795720804981
+  },
+  "mwxxit8p_3": {
+    "title": "Logo",
+    "filename": "mwxxit8p_3.png",
+    "description": "",
+    "opacity": 80,
+    "blendMode": "normal",
+    "tiling": false,
+    "size": 40,
+    "position": "center",
+    "resized": [
+      {
+        "filename": "mwxxit8p_3_300.png",
+        "width": 300
+      },
+      {
+        "filename": "mwxxit8p_3_150.png",
+        "width": 150
+      },
+      {
+        "filename": "mwxxit8p_3_80.png",
+        "width": 80
+      }
+    ],
+    "id": "mwxxit8p_3",
+    "crDate": 1795720333846,
+    "chDate": 1795720831829
+  }
+}

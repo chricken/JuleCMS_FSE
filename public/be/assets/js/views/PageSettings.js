@@ -1,14 +1,14 @@
 'use strict';
 
-// Modal: Seiteneinstellungen – Titel, Slug, Description, Preview/OG-Bild, Meta, OG, Sichtbarkeit.
+// Modal: Seiteneinstellungen – Tab-Menü: Allgemein / Medien / SEO & OG.
 // Vererbung: leere Felder zeigen an, von welcher Parent-Seite sie geerbt werden.
 
 import dom from '../dom.js';
 import ajax from '../ajax.js';
 import lang from '../lang.js';
 import {openModal} from '../modal.js';
-import {setIcon} from '../icons.js';
-import {makeClearable} from '../helpers.js';
+import {setIcon, textButton} from '../icons.js';
+import {makeClearable, makeSwitch} from '../helpers.js';
 
 // Vorfahren-Kette aus structure (clientseitig)
 const ancestorsOf = (pages, page) => {
@@ -26,7 +26,7 @@ const ancestorsOf = (pages, page) => {
 // Prüft ob ein Feld auf der Seite leer ist und von welchem Parent es geerbt würde
 const inheritedFrom = (pages, page, field) => {
     const chain = ancestorsOf(pages, page);
-    for (let i = chain.length - 2; i >= 0; i--) { // page selbst überspringen
+    for (let i = chain.length - 2; i >= 0; i--) {
         const p = chain[i];
         const val = p[field];
         if (val !== undefined && val !== null && val !== '' && (!Array.isArray(val) || val.length > 0)) {
@@ -65,7 +65,7 @@ const pickImage = (currentID) => new Promise((resolve) => {
 
 export const openPageSettingsModal = async ({page, structure, lang: pageLang}) => {
     const pages = structure.pages;
-    const {body, close} = openModal({title: `${lang.t('pageSettings')}: ${page.title || page.id}`, wide: true});
+    const {body, footer} = openModal({title: `${lang.t('pageSettings')}: ${page.title || page.id}`, wide: true});
 
     // Info-Leiste: ID, Daten
     const info = dom.create({parent: body, cssClassName: 'info-bar settings-info'});
@@ -75,8 +75,30 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
 
     const form = dom.create({parent: body, tagName: 'form', cssClassName: 'form settings-form'});
 
-    const field = (labelText, input, inheritField) => {
-        const wrap = dom.create({parent: form, cssClassName: 'form-field settings-field'});
+    // ---------- Tab-Menü ----------
+    const tabs = dom.create({parent: form, cssClassName: 'tabs', attr: {role: 'tablist'}});
+    const panels = {};
+    const makeTab = (id, labelKey, active = false) => {
+        const btn = dom.create({
+            parent: tabs, tagName: 'button', type: 'button',
+            cssClassName: 'tab-btn' + (active ? ' active' : ''), attr: {role: 'tab', 'data-tab': id},
+            text: lang.t(labelKey),
+        });
+        const panel = dom.create({parent: form, cssClassName: 'tab-panel' + (active ? '' : ' hidden'), attr: {role: 'tabpanel'}});
+        panels[id] = panel;
+        btn.addEventListener('click', () => {
+            tabs.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === btn));
+            Object.entries(panels).forEach(([pid, p]) => p.classList.toggle('hidden', pid !== id));
+        });
+        return panel;
+    };
+    const pGeneral = makeTab('general', 'tabGeneral', true);
+    const pMedia = makeTab('media', 'tabMedia');
+    const pSEO = makeTab('seo', 'tabSEO');
+
+    // Helper für Felder (mit Clear-Button + Vererbungs-Hinweis)
+    const field = (panel, labelText, input, inheritField) => {
+        const wrap = dom.create({parent: panel, cssClassName: 'form-field settings-field'});
         const labelRow = dom.create({parent: wrap, cssClassName: 'form-label-row settings-label-row'});
         dom.create({parent: labelRow, tagName: 'label', cssClassName: 'form-label', text: labelText});
         if (inheritField) {
@@ -94,87 +116,89 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
         return input;
     };
 
-    // Basis
-    dom.create({parent: form, tagName: 'h3', text: lang.t('pages')});
-    const titleIn = field(lang.t('title'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.title || ''}}));
-    const slugIn = field(lang.t('slug'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.slug || ''}}));
-    const descIn = field(lang.t('pageDescription'), dom.create({tagName: 'textarea', cssClassName: 'input', attr: {rows: '3'}}, ), 'description');
+    // slugify lokal (gleich wie Server helpers.slugify)
+    const slugifyLocal = (text) => String(text || '')
+        .toLowerCase()
+        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+        .replace(/Ä/g, 'ae').replace(/Ö/g, 'oe').replace(/Ü/g, 'ue')
+        .normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+
+    // ---------- Tab: Allgemein ----------
+    const titleIn = field(pGeneral, lang.t('title'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.title || ''}}));
+    const slugIn = field(pGeneral, lang.t('slug'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.slug || ''}}));
+
+    // Auto-Slug: Titel ändern → Slug neu generieren, solange Slug nicht manuell bearbeitet wurde
+    let slugManuallyEdited = false;
+    slugIn.addEventListener('input', () => { slugManuallyEdited = true; });
+    titleIn.addEventListener('input', () => {
+        if (!slugManuallyEdited) {
+            slugIn.value = slugifyLocal(titleIn.value);
+        }
+    });
+    const descIn = field(pGeneral, lang.t('pageDescription'), dom.create({tagName: 'textarea', cssClassName: 'input', attr: {rows: '3'}}), 'description');
     descIn.value = page.description || '';
-    const visibleIn = field(lang.t('visible'), dom.create({tagName: 'input', type: 'checkbox', attr: page.visible !== false ? {checked: 'checked'} : {}}));
-    const menuIn = field(lang.t('menuVisible'), dom.create({tagName: 'input', type: 'checkbox', attr: page.menuVisible !== false ? {checked: 'checked'} : {}}));
+    const visWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
+    const visibleIn = makeSwitch(dom.create({parent: visWrap, tagName: 'input', type: 'checkbox', attr: page.visible !== false ? {checked: 'checked'} : {}}), lang.t('visible'));
+    const menuWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
+    const menuIn = makeSwitch(dom.create({parent: menuWrap, tagName: 'input', type: 'checkbox', attr: page.menuVisible !== false ? {checked: 'checked'} : {}}), lang.t('menuVisible'));
 
-    // Medien-Bilder
-    dom.create({parent: form, tagName: 'h3', text: lang.t('media')});
-    const previewWrap = dom.create({parent: form, cssClassName: 'form-field settings-field'});
-    dom.create({parent: previewWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('previewImage')});
-    if (inheritedFrom(pages, page, 'previewImage')) {
-        dom.create({parent: previewWrap, tagName: 'span', cssClassName: 'inherited-hint', text: `⇡ ${lang.t('inheritedFrom')}: ${inheritedFrom(pages, page, 'previewImage').title}`});
-    }
-    let previewID = page.previewImage || '';
-    const previewPreview = dom.create({parent: previewWrap, cssClassName: 'image-preview-thumb'});
-    const renderPreviewThumb = () => {
-        previewPreview.innerHTML = previewID
-            ? `<img src="/api/getImg/media/${previewID}_160.png" alt="">`
-            : '';
+    // ---------- Tab: Medien ----------
+    const imgField = (panel, labelText, currentID, inheritField) => {
+        const wrap = dom.create({parent: panel, cssClassName: 'form-field settings-field'});
+        const labelRow = dom.create({parent: wrap, cssClassName: 'form-label-row settings-label-row'});
+        dom.create({parent: labelRow, tagName: 'label', cssClassName: 'form-label', text: labelText});
+        if (inheritField) {
+            const parent = inheritedFrom(pages, page, inheritField);
+            if (parent) dom.create({parent: labelRow, tagName: 'span', cssClassName: 'inherited-hint', text: `⇡ ${lang.t('inheritedFrom')}: ${parent.title || parent.id}`});
+        }
+        let curID = currentID || '';
+        const preview = dom.create({parent: wrap, cssClassName: 'image-preview-thumb'});
+        const renderThumb = () => { preview.innerHTML = curID ? `<img src="/api/getImg/media/${curID}_160.png" alt="">` : ''; };
+        renderThumb();
+        textButton({
+            parent: wrap, text: lang.t('selectImage'), size: 'sm',
+            onClick: async () => { curID = await pickImage(curID); renderThumb(); },
+        });
+        return () => curID;
     };
-    renderPreviewThumb();
-    dom.create({
-        parent: previewWrap, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm',
-        text: lang.t('selectImage'),
-        listeners: {click: async () => { previewID = await pickImage(previewID); renderPreviewThumb(); }},
-    });
+    const getPreviewID = imgField(pMedia, lang.t('previewImage'), page.previewImage, 'previewImage');
+    const getOgImageID = imgField(pMedia, lang.t('ogImage'), page.ogImage, 'ogImage');
 
-    const ogWrap = dom.create({parent: form, cssClassName: 'form-field settings-field'});
-    dom.create({parent: ogWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('ogImage')});
-    let ogID = page.ogImage || '';
-    const ogPreview = dom.create({parent: ogWrap, cssClassName: 'image-preview-thumb'});
-    const renderOgThumb = () => { ogPreview.innerHTML = ogID ? `<img src="/api/getImg/media/${ogID}_160.png" alt="">` : ''; };
-    renderOgThumb();
-    dom.create({
-        parent: ogWrap, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm',
-        text: lang.t('selectImage'),
-        listeners: {click: async () => { ogID = await pickImage(ogID); renderOgThumb(); }},
-    });
-
-    // Meta + OG
-    dom.create({parent: form, tagName: 'h3', text: 'SEO / Open Graph'});
-    const metaTitleIn = field(lang.t('metaTitle'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.metaTitle || ''}}), 'metaTitle');
-    const metaDescIn = field(lang.t('metaDescription'), dom.create({tagName: 'textarea', cssClassName: 'input', attr: {rows: '2'}}), 'metaDescription');
+    // ---------- Tab: SEO & OG ----------
+    const metaTitleIn = field(pSEO, lang.t('metaTitle'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.metaTitle || ''}}), 'metaTitle');
+    const metaDescIn = field(pSEO, lang.t('metaDescription'), dom.create({tagName: 'textarea', cssClassName: 'input', attr: {rows: '2'}}), 'metaDescription');
     metaDescIn.value = page.metaDescription || '';
-    const metaKwIn = field(lang.t('metaKeywords'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: (page.metaKeywords || []).join(', ')}}), 'metaKeywords');
-    const ogTitleIn = field(lang.t('ogTitle'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.ogTitle || ''}}), 'ogTitle');
-    const ogDescIn = field(lang.t('ogDescription'), dom.create({tagName: 'textarea', cssClassName: 'input', attr: {rows: '2'}}), 'ogDescription');
+    const metaKwIn = field(pSEO, lang.t('metaKeywords'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: (page.metaKeywords || []).join(', ')}}), 'metaKeywords');
+    const ogTitleIn = field(pSEO, lang.t('ogTitle'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.ogTitle || ''}}), 'ogTitle');
+    const ogDescIn = field(pSEO, lang.t('ogDescription'), dom.create({tagName: 'textarea', cssClassName: 'input', attr: {rows: '2'}}), 'ogDescription');
     ogDescIn.value = page.ogDescription || '';
 
-    const formActions = dom.create({parent: form, cssClassName: 'form-actions'});
-    dom.create({parent: formActions, tagName: 'button', type: 'submit', cssClassName: 'btn btn-primary', text: lang.t('save')});
+    // ---------- Speichern ----------
+    const formActions = dom.create({parent: footer, cssClassName: 'form-actions'});
+    dom.create({
+        parent: formActions, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary', text: lang.t('save'),
+        listeners: {click: () => form.requestSubmit()},
+    });
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        // Slug vor dem Speichern normalisieren (Umlaute → ae/oe/ue, Akzente entfernen, etc.)
-        const slugify = (text) => String(text || '')
-            .toLowerCase()
-            .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-            .replace(/Ä/g, 'ae').replace(/Ö/g, 'oe').replace(/Ü/g, 'ue')
-            .normalize('NFD').replace(/[̀-ͯ]/g, '')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '');
         await ajax.savePage({
             ...page,
             title: titleIn.value,
-            slug: slugify(slugIn.value) || page.slug,
+            slug: slugifyLocal(slugIn.value) || slugifyLocal(titleIn.value) || page.slug,
             description: descIn.value,
             visible: visibleIn.checked,
             menuVisible: menuIn.checked,
-            previewImage: previewID,
-            ogImage: ogID,
+            previewImage: getPreviewID(),
+            ogImage: getOgImageID(),
             metaTitle: metaTitleIn.value,
             metaDescription: metaDescIn.value,
             metaKeywords: metaKwIn.value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
             ogTitle: ogTitleIn.value,
             ogDescription: ogDescIn.value,
         });
-        close();
         location.reload();
     });
 };

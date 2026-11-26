@@ -27,6 +27,57 @@ export const initToolbar = ({page, structure, lang: pageLang}) => {
         attr: {contenteditable: 'false'},
     });
 
+    // ---------- Verschiebbar per Drag-Handle (Position in localStorage) ----------
+    const TOOLBAR_POS_KEY = 'juleToolbarPos';
+    const applyToolbarPos = (x, y) => {
+        const pad = 8;
+        const maxX = Math.max(pad, window.innerWidth - toolbar.offsetWidth - pad);
+        const maxY = Math.max(pad, window.innerHeight - toolbar.offsetHeight - pad);
+        const cx = Math.max(pad, Math.min(x, maxX));
+        const cy = Math.max(pad, Math.min(y, maxY));
+        toolbar.style.left = `${cx}px`;
+        toolbar.style.top = `${cy}px`;
+        toolbar.style.right = 'auto';
+        toolbar.style.bottom = 'auto';
+    };
+    // Gespeicherte Position wiederherstellen (erst nach Layout, damit offsetWidth stimmt)
+    try {
+        const saved = JSON.parse(localStorage.getItem(TOOLBAR_POS_KEY) || 'null');
+        if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+            requestAnimationFrame(() => applyToolbarPos(saved.x, saved.y));
+        }
+    } catch {}
+
+    const handle = dom.create({
+        parent: toolbar, tagName: 'button', type: 'button',
+        cssClassName: 'toolbar-btn toolbar-drag-handle',
+        attr: {title: lang.t('moveToolbar'), 'aria-label': lang.t('moveToolbar')},
+    });
+    setIcon(handle, 'drag');
+    let dragOffset = null;
+    const onMove = (e) => {
+        if (!dragOffset) return;
+        applyToolbarPos(e.clientX - dragOffset.dx, e.clientY - dragOffset.dy);
+    };
+    const onUp = () => {
+        if (!dragOffset) return;
+        dragOffset = null;
+        toolbar.classList.remove('dragging');
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        const rect = toolbar.getBoundingClientRect();
+        localStorage.setItem(TOOLBAR_POS_KEY, JSON.stringify({x: rect.left, y: rect.top}));
+    };
+    handle.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = toolbar.getBoundingClientRect();
+        dragOffset = {dx: e.clientX - rect.left, dy: e.clientY - rect.top};
+        toolbar.classList.add('dragging');
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+    });
+
     TOOLS.forEach(tool => {
         const btn = dom.create({
             parent: toolbar,

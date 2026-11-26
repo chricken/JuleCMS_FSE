@@ -9,7 +9,8 @@ import dom from './dom.js';
 import lang from './lang.js';
 import {setIcon, iconButton, textButton} from './icons.js';
 import {openModal} from './modal.js';
-import {shortFilename, makeClearable} from './helpers.js';
+import {shortFilename, makeClearable, makeSwitch} from './helpers.js';
+import {GALLERY_TEMPLATES, GALLERY_TEMPLATE_NAMES, getTemplate, buildCells, mergeCells, splitCell, normalizeCells} from './gallery.js';
 
 // ---------- Debounced Save mit Status-Rahmen ----------
 // rot = editing, gelb = saving, weg = saved
@@ -68,9 +69,10 @@ const createBlockToolbar = ({blockEl, item, onRemove, onDuplicate, onDragStart, 
         Object.entries(listeners).forEach(([ev, fn]) => b.addEventListener(ev, fn));
         return b;
     };
-    // Drag-Handle
+    // Drag-Handle: Button ist Drag-Source (draggable), mousedown NICHT preventDefault-en (sonst startet kein Drag)
     tool('drag', lang.t('moveBlock'), 'block-drag', {
-        mousedown: (e) => { e.preventDefault(); onDragStart?.(e); },
+        dragstart: (e) => onDragStart?.(e),
+        dragend: (e) => { e.target.closest('.block-editor')?.classList.remove('dragging'); },
     }, {draggable: 'true'});
     // Settings
     tool('gear', lang.t('blockSettings'), 'block-settings', {
@@ -94,7 +96,7 @@ const openBlockSettings = async ({item, blockEl, onSaved}) => {
     // Block umrahmen während das Modal offen ist
     blockEl?.classList.add('settings-open');
 
-    const {body, close} = openModal({
+    const {body, footer, close} = openModal({
         title: `${lang.t('blockSettings')}: ${item.title || item.id}`,
         onClose: () => blockEl?.classList.remove('settings-open'),
     });
@@ -111,31 +113,138 @@ const openBlockSettings = async ({item, blockEl, onSaved}) => {
     dom.create({parent: titleWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('title')});
     const titleIn = makeClearable(dom.create({parent: titleWrap, tagName: 'input', type: 'text', cssClassName: 'input', attr: {value: item.title || ''}}));
 
-    // Block-Typ änderbar
+    // Block-Typ änderbar: gleiches Icon-Grid wie beim Anlegen (openBlockPicker), aktueller Typ markiert
     const typeWrap = dom.create({parent: form, cssClassName: 'form-field settings-field'});
     dom.create({parent: typeWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('blockType')});
-    const typeSel = dom.create({parent: typeWrap, tagName: 'select', cssClassName: 'input'});
     const defs = window.jule?.blockTypes?.definitions || {};
     const types = window.jule?.blockTypes?.types || [];
+    let selectedType = item.type || 'text';
+    const typeGrid = dom.create({parent: typeWrap, cssClassName: 'block-picker-grid type-picker-grid'});
     types.forEach(t => {
         const label = defs[t]?.label?.[lang.currentLanguage] || defs[t]?.label?.de || t;
-        const opt = dom.create({parent: typeSel, tagName: 'option', attr: {value: t}, text: label});
-        if (t === item.type) opt.selected = true;
+        const icon = defs[t]?.icon || t;
+        const btn = dom.create({
+            parent: typeGrid, tagName: 'button', type: 'button',
+            cssClassName: 'block-picker-item' + (t === selectedType ? ' selected' : ''),
+            attr: {'data-type': t, title: label},
+        });
+        const ic = dom.create({parent: btn, cssClassName: 'picker-icon', attr: {'aria-hidden': 'true'}});
+        setIcon(ic, icon);
+        dom.create({parent: btn, tagName: 'span', cssClassName: 'picker-label', text: label});
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            selectedType = t;
+            typeGrid.querySelectorAll('.block-picker-item').forEach(b => b.classList.toggle('selected', b.dataset.type === t));
+        });
     });
 
-    // Sichtbarkeit
-    const visLabel = dom.create({parent: form, cssClassName: 'form-field checkbox-label'});
-    const visCheck = dom.create({parent: visLabel, tagName: 'input', type: 'checkbox', attr: item.visible !== false ? {checked: 'checked'} : {}});
-    dom.create({parent: visLabel, tagName: 'span', text: ` ${lang.t('visible')}`});
+    // Sichtbarkeit als Switch
+    const visWrap = dom.create({parent: form, cssClassName: 'form-field'});
+    const visCheck = makeSwitch(dom.create({parent: visWrap, tagName: 'input', type: 'checkbox', attr: item.visible !== false ? {checked: 'checked'} : {}}), lang.t('visible'));
 
-    const formActions = dom.create({parent: form, cssClassName: 'form-actions'});
-    dom.create({parent: formActions, tagName: 'button', type: 'submit', cssClassName: 'btn btn-primary', text: lang.t('save')});
+    // ---------- Slideshow-Switch (nur bei textImage* mit Bildern) ----------
+    const TEXT_IMAGE_TYPES = ['textImageLeft', 'textImageRight', 'textImageBottom'];
+    const isTextImage = () => TEXT_IMAGE_TYPES.includes(selectedType);
+    const ssWrap = dom.create({parent: form, cssClassName: 'form-field slideshow-settings' + (isTextImage() ? '' : ' hidden')});
+    const ssCheck = makeSwitch(
+        dom.create({parent: ssWrap, tagName: 'input', type: 'checkbox', attr: item.settings?.slideshow !== false ? {checked: 'checked'} : {}}),
+        lang.t('enableSlideshow'),
+    );
+
+    // ---------- Galerie-spezifische Einstellungen (nur bei Typ gallery) ----------
+    const galWrap = dom.create({parent: form, cssClassName: 'form-field gallery-settings' + (selectedType === 'gallery' ? '' : ' hidden')});
+    item.settings = item.settings || {};
+
+    // Live-Update ins Editor-Grid feuern: mode = 'template' | 'normalize' | 'style'
+    const fireGalleryUpdate = (mode = 'normalize') => {
+        document.dispatchEvent(new CustomEvent('jule:gallerySettingsChanged', {detail: {item, mode}}));
+    };
+
+    // Spaltenzahl
+    const colsWrap = dom.create({parent: galWrap, cssClassName: 'gallery-settings-row'});
+    dom.create({parent: colsWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('galleryColumns')});
+    const colsIn = dom.create({
+        parent: colsWrap, tagName: 'input', type: 'number', cssClassName: 'input input-sm',
+        attr: {min: '1', max: '8', step: '1', value: String(item.settings.columns || 3)},
+    });
+    colsIn.addEventListener('input', () => {
+        const v = Math.max(1, Math.min(8, parseInt(colsIn.value, 10) || 3));
+        item.settings.columns = v;
+        fireGalleryUpdate('normalize'); // Spalten geändert → Zellen reparieren, Merges behalten
+    });
+
+    // Zeilenhöhe
+    const rowWrap = dom.create({parent: galWrap, cssClassName: 'gallery-settings-row'});
+    dom.create({parent: rowWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('galleryRowHeight')});
+    const rowIn = dom.create({
+        parent: rowWrap, tagName: 'input', type: 'number', cssClassName: 'input input-sm',
+        attr: {min: '40', max: '800', step: '10', value: String(item.settings.rowHeight || 200)},
+    });
+    rowIn.addEventListener('input', () => {
+        const v = Math.max(40, Math.min(800, parseInt(rowIn.value, 10) || 200));
+        item.settings.rowHeight = v;
+        fireGalleryUpdate('style'); // nur Höhe → Zellen unverändert
+    });
+
+    // Template-Auswahl als Icon-Grid
+    const tplWrap = dom.create({parent: galWrap, cssClassName: 'gallery-settings-row gallery-template-row'});
+    dom.create({parent: tplWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('galleryTemplate')});
+    const tplGrid = dom.create({parent: tplWrap, cssClassName: 'block-picker-grid type-picker-grid gallery-template-grid'});
+    let selectedTemplate = item.settings.template || item.settings.layout || 'equal';
+    GALLERY_TEMPLATE_NAMES.forEach(name => {
+        const tpl = GALLERY_TEMPLATES[name];
+        const label = tpl.label[lang.currentLanguage] || tpl.label.de;
+        const btn = dom.create({
+            parent: tplGrid, tagName: 'button', type: 'button',
+            cssClassName: 'block-picker-item gallery-template-item' + (name === selectedTemplate ? ' selected' : ''),
+            attr: {'data-template': name, title: label},
+        });
+        const ic = dom.create({parent: btn, cssClassName: 'picker-icon', attr: {'aria-hidden': 'true'}});
+        setIcon(ic, tpl.icon);
+        dom.create({parent: btn, tagName: 'span', cssClassName: 'picker-label', text: label});
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            selectedTemplate = name;
+            item.settings.template = name;
+            tplGrid.querySelectorAll('.gallery-template-item').forEach(b => b.classList.toggle('selected', b.dataset.template === name));
+            fireGalleryUpdate('template'); // Template gewechselt → Raster sofort neu aus Template aufbauen
+        });
+    });
+
+    // Galerie-/Slideshow-Sektion ein-/ausblenden wenn Typ gewechselt wird
+    const syncGalSection = () => {
+        galWrap.classList.toggle('hidden', selectedType !== 'gallery');
+        ssWrap.classList.toggle('hidden', !isTextImage());
+    };
+    // bestehende Typ-Buttons erweitern: nach Klick syncGalSection aufrufen
+    typeGrid.querySelectorAll('.block-picker-item').forEach(b => {
+        b.addEventListener('click', syncGalSection);
+    });
+
+    const formActions = dom.create({parent: footer, cssClassName: 'form-actions'});
+    dom.create({
+        parent: formActions, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary', text: lang.t('save'),
+        listeners: {click: () => form.requestSubmit()},
+    });
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const typeChanged = typeSel.value !== item.type;
+        const typeChanged = selectedType !== item.type;
         item.title = titleIn.value;
-        item.type = typeSel.value;
+        item.type = selectedType;
         item.visible = visCheck.checked;
+        if (isTextImage()) {
+            item.settings.slideshow = ssCheck.checked;
+        }
+        if (selectedType === 'gallery') {
+            item.settings.columns = Math.max(1, Math.min(8, parseInt(colsIn.value, 10) || 3));
+            item.settings.rowHeight = Math.max(40, Math.min(800, parseInt(rowIn.value, 10) || 200));
+            const tplChanged = selectedTemplate !== (item.settings.template || item.settings.layout);
+            item.settings.template = selectedTemplate;
+            // Bei Template-Wechsel: Zellen neu aus Template bauen
+            if (tplChanged || !Array.isArray(item.cells) || !item.cells.length) {
+                item.cells = buildCells(selectedTemplate, item.settings.columns, (item.images || []).length);
+            }
+        }
         await ajax.saveItem(item);
         close();
         onSaved?.(typeChanged);
@@ -240,7 +349,8 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
         }
     };
     const onDragStart = (e) => {
-        e.dataTransfer?.setData('text/block-id', item.id);
+        e.dataTransfer.setData('text/block-id', item.id);
+        e.dataTransfer.effectAllowed = 'move';
         container.classList.add('dragging');
     };
 
@@ -256,8 +366,43 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
     const content = dom.create({parent: container, cssClassName: 'block-content'});
     renderBlockContent({item, content, saver, lang: blockLang, pageID, onChanged});
 
-    // Drag-Events
-    container.addEventListener('dragstart', onDragStart);
+    // Drag-Events: Container ist Drop-Ziel (vor/hinter sich), Quelle ist der Handle-Button
+    container.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer.types.includes('text/block-id')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'move';
+        const rect = container.getBoundingClientRect();
+        const before = (e.clientY - rect.top) < rect.height / 2;
+        container.classList.toggle('drop-before', before);
+        container.classList.toggle('drop-after', !before);
+    });
+    container.addEventListener('dragleave', () => container.classList.remove('drop-before', 'drop-after'));
+    container.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        const rect = container.getBoundingClientRect();
+        const after = (e.clientY - rect.top) >= rect.height / 2;
+        container.classList.remove('drop-before', 'drop-after');
+        const dragID = e.dataTransfer.getData('text/block-id');
+        if (!dragID || dragID === item.id) return;
+        const parentEl = container.parentNode;
+        const blocks = [...parentEl.querySelectorAll(':scope > .block-editor')];
+        const dragEl = blocks.find(b => b.dataset.blockId === dragID);
+        if (!dragEl) return;
+        // Ziel-Index in der Blockliste (ohne Inserter)
+        let targetIndex = blocks.indexOf(container) + (after ? 1 : 0);
+        const dragIdx = blocks.indexOf(dragEl);
+        if (dragIdx >= 0 && dragIdx < targetIndex) targetIndex--;
+        // DOM sofort verschieben (responsiv), dann serverseitig speichern
+        if (after) parentEl.insertBefore(dragEl, container.nextSibling);
+        else parentEl.insertBefore(dragEl, container);
+        await ajax.moveItem({
+            itemID: dragID,
+            targetPageID: pageID,
+            targetIndex,
+            targetParentItemID: parentItemID,
+        });
+        onChanged?.();
+    });
     container.addEventListener('dragend', () => container.classList.remove('dragging'));
 
     return container;
@@ -300,7 +445,6 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             break;
         }
         case 'image': // Legacy-Alias: als Galerie mit einem Bild rendern
-        case 'gallery':
         case 'slideshow': {
             const title = dom.create({
                 parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
@@ -309,6 +453,15 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             title.addEventListener('input', () => { item.title = title.innerText; saver(); });
             const mediaArea = dom.create({parent: content, cssClassName: 'block-media-area', attr: {'data-field': 'images'}});
             setupMediaArea(mediaArea, item, saver);
+            break;
+        }
+        case 'gallery': {
+            const title = dom.create({
+                parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
+                content: renderMD(item.title || lang.t('gallery')), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
+            });
+            title.addEventListener('input', () => { item.title = title.innerText; saver(); });
+            renderGalleryEditor({parent: content, item, saver, lang: blockLang});
             break;
         }
         case 'textImageLeft':
@@ -455,7 +608,7 @@ const setupMediaArea = (mediaArea, item, saver) => {
     // ---------- Buttons: + Bilder, Hochladen (immer unter den Thumbs) ----------
     textButton({
         parent: buttonsRow, icon: 'plus', text: lang.t('images'), size: 'sm', extraCls: 'media-add-btn',
-        onClick: () => openMediaPicker({item, saver, renderThumbs}),
+        onClick: () => openMediaPicker({item, saver, renderThumbs, append: true}),
     });
     textButton({
         parent: buttonsRow, icon: 'upload', text: lang.t('upload'), size: 'sm', extraCls: 'media-add-btn media-upload-btn',
@@ -480,11 +633,308 @@ const setupMediaArea = (mediaArea, item, saver) => {
     return renderThumbs;
 };
 
+// ---------- Galerie-Editor: editierbares CSS-Grid mit Merge (Strg+Klick) ----------
+const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
+    item.settings = item.settings || {};
+
+    const wrap = dom.create({parent, cssClassName: 'gallery-editor', attr: {contenteditable: 'false'}});
+    const grid = dom.create({
+        parent: wrap, cssClassName: 'gallery-grid gallery-grid-editor',
+    });
+
+    // Grid-Style aus settings setzen (wird bei Live-Änderung aktualisiert)
+    const applyGridStyle = () => {
+        const cols = Math.max(1, parseInt(item.settings.columns, 10) || 3);
+        const rh = Math.max(40, parseInt(item.settings.rowHeight, 10) || 200);
+        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        grid.style.gridAutoRows = `${rh}px`;
+        return cols;
+    };
+    const columns = applyGridStyle();
+    const imageCount = (item.images || []).length;
+
+    // Zellen: gespeichert → normalisieren (sauberes Raster), sonst aus Template bauen
+    if (!Array.isArray(item.cells) || !item.cells.length) {
+        item.cells = buildCells(item.settings.template || item.settings.layout || 'equal', columns, imageCount);
+    } else {
+        item.cells = normalizeCells(item.cells, columns, imageCount);
+    }
+
+    let selectedCellIndex = null; // Index in item.cells der markierten Zelle (auch leere Zellen)
+
+    const rerenderSelection = () => {
+        grid.querySelectorAll('.gallery-cell-editor').forEach(el => {
+            const idx = el.dataset.cellIndex === '' ? null : Number(el.dataset.cellIndex);
+            el.classList.toggle('selected', idx !== null && idx === selectedCellIndex);
+        });
+    };
+
+    const rerender = () => {
+        applyGridStyle();
+        dom.clear(grid);
+        selectedCellIndex = null;
+        (item.cells || []).forEach((cell, cellIndex) => {
+            const isEmpty = cell.imageIndex === null || cell.imageIndex === undefined;
+            const mediaID = isEmpty ? null : (item.images || [])[cell.imageIndex];
+            const cellEl = dom.create({
+                parent: grid, cssClassName: 'gallery-cell gallery-cell-editor' + (isEmpty ? ' is-empty' : ''),
+                styles: {
+                    'grid-column': `${cell.col + 1} / span ${cell.colSpan}`,
+                    'grid-row': `${cell.row + 1} / span ${cell.rowSpan}`,
+                },
+                attr: {'data-image-index': isEmpty ? '' : cell.imageIndex, 'data-cell-index': cellIndex, draggable: mediaID ? 'true' : 'false'},
+            });
+            if (mediaID) {
+                dom.create({
+                    parent: cellEl, tagName: 'img', cssClassName: 'gallery-cell-img',
+                    src: `/api/getImg/media/${mediaID}_350.png`, attr: {alt: '', draggable: 'false'},
+                });
+            } else {
+                dom.create({parent: cellEl, cssClassName: 'gallery-cell-empty', text: '+'});
+            }
+            // Span-Badge bei gemergten Zellen
+            if (cell.colSpan > 1 || cell.rowSpan > 1) {
+                dom.create({
+                    parent: cellEl, cssClassName: 'gallery-cell-span-badge',
+                    text: `${cell.colSpan}×${cell.rowSpan}`,
+                });
+            }
+
+            // ---------- Overlay-Actions: Split + Entfernen + Bild einfügen ----------
+            // Belegte Zelle: Split (bei Merge) + Bild entfernen.
+            // Leere Zelle: Bild einfügen (+) + Zelle entfernen (X).
+            const actions = dom.create({parent: cellEl, cssClassName: 'overlay-actions gallery-cell-actions', attr: {contenteditable: 'false'}});
+            if (mediaID) {
+                const canSplit = cell.colSpan > 1 || cell.rowSpan > 1;
+                iconButton({
+                    parent: actions, icon: 'split', variant: 'overlay' + (canSplit ? '' : ' disabled'),
+                    title: lang.t('galleryUnmerge') || 'Verbindung aufheben',
+                    onClick: () => {
+                        if (!canSplit) return;
+                        item.cells = normalizeCells(splitCell(item.cells, cellIndex, columns), columns, (item.images || []).length);
+                        saver();
+                        rerender();
+                    },
+                });
+                iconButton({
+                    parent: actions, icon: 'close', variant: 'overlay danger',
+                    title: lang.t('galleryRemoveImage') || 'Bild entfernen',
+                    onClick: () => {
+                        // Zelle wird LEER (null), nicht entfernt — Bild kann per Drag ersetzt werden
+                        const removedIdx = cell.imageIndex;
+                        item.images = (item.images || []).filter((_, i) => i !== removedIdx);
+                        item.cells = (item.cells || [])
+                            .map(c => ({...c, imageIndex: c.imageIndex === removedIdx ? null : (c.imageIndex > removedIdx ? c.imageIndex - 1 : c.imageIndex)}));
+                        item.cells = normalizeCells(item.cells, columns, item.images.length);
+                        saver();
+                        rerender();
+                    },
+                });
+            } else {
+                // Leere Zelle: Bild einfügen (öffnet Media-Picker im Single-Modus)
+                iconButton({
+                    parent: actions, icon: 'plus', variant: 'overlay',
+                    title: lang.t('galleryAddImageToCell') || 'Bild in diese Zelle einfügen',
+                    onClick: () => {
+                        openMediaPicker({
+                            item, saver, single: true,
+                            onPickSingle: (mediaID) => {
+                                item.images = item.images || [];
+                                item.images.push(mediaID);
+                                cell.imageIndex = item.images.length - 1;
+                                item.cells = normalizeCells(item.cells, columns, item.images.length);
+                                saver();
+                                rerender();
+                            },
+                        });
+                    },
+                });
+                // Leere Zelle: neues Bild hochladen und direkt einfügen
+                iconButton({
+                    parent: actions, icon: 'upload', variant: 'overlay',
+                    title: lang.t('galleryUploadToCell') || 'Bild hochladen und in diese Zelle einfügen',
+                    onClick: async () => {
+                        const {openFileSelect, openUploadModal} = await import('./upload.js');
+                        const files = await openFileSelect({accept: 'image/*', multiple: false});
+                        if (!files.length) return;
+                        openUploadModal({
+                            files,
+                            onDone: (ids) => {
+                                if (!ids.length) return;
+                                item.images = item.images || [];
+                                item.images.push(...ids);
+                                cell.imageIndex = item.images.length - ids.length; // erstes neue Bild
+                                item.cells = normalizeCells(item.cells, columns, item.images.length);
+                                saver();
+                                rerender();
+                            },
+                        });
+                    },
+                });
+                // Leere Zelle komplett entfernen
+                iconButton({
+                    parent: actions, icon: 'close', variant: 'overlay danger',
+                    title: lang.t('galleryRemoveCell') || 'Zelle entfernen',
+                    onClick: () => {
+                        item.cells = (item.cells || []).filter(c => c !== cell);
+                        saver();
+                        rerender();
+                    },
+                });
+            }
+
+            // ---------- Klick = markieren; Strg+Klick = mergen (auch leere Zellen) ----------
+            cellEl.addEventListener('click', (e) => {
+                e.preventDefault(); e.stopPropagation();
+                if (e.ctrlKey || e.metaKey) {
+                    // Strg+Klick: mit der aktuell markierten Zelle mergen (belegt oder leer)
+                    if (selectedCellIndex !== null && selectedCellIndex !== cellIndex) {
+                        item.cells = normalizeCells(mergeCells(item.cells, selectedCellIndex, cellIndex, columns), columns, (item.images || []).length);
+                        saver();
+                        rerender();
+                        return;
+                    }
+                    // sonst: diese Zelle markieren
+                    selectedCellIndex = cellIndex;
+                } else {
+                    // Normaler Klick: markieren (oder abwählen wenn schon markiert)
+                    selectedCellIndex = (selectedCellIndex === cellIndex) ? null : cellIndex;
+                }
+                rerenderSelection();
+            });
+            // Doppelklick entfernt – zu leicht versehentlich. Split geht nur noch über das Split-Icon.
+
+            // ---------- Drag & Drop: Zelle→Zelle (swap/move) oder Thumb→Zelle ----------
+            if (!isEmpty) {
+                cellEl.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData('text/gallery-cell-swap', String(cell.imageIndex));
+                    e.dataTransfer.effectAllowed = 'move';
+                    cellEl.classList.add('dragging');
+                });
+            }
+            cellEl.addEventListener('dragend', () => {
+                cellEl.classList.remove('dragging');
+                grid.querySelectorAll('.gallery-cell-editor').forEach(el => el.classList.remove('drop-swap', 'drop-empty'));
+            });
+            cellEl.addEventListener('dragover', (e) => {
+                if (!e.dataTransfer.types.includes('text/gallery-cell-swap')) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                cellEl.classList.add(isEmpty ? 'drop-empty' : 'drop-swap');
+            });
+            cellEl.addEventListener('dragleave', () => cellEl.classList.remove('drop-swap', 'drop-empty'));
+            cellEl.addEventListener('drop', (e) => {
+                e.preventDefault();
+                cellEl.classList.remove('drop-swap', 'drop-empty');
+                const imgCount = (item.images || []).length;
+                const fromCellIdx = e.dataTransfer.getData('text/gallery-cell-swap');
+                if (fromCellIdx === '') return;
+
+                // Drag von anderer Zelle
+                const fromIdx = Number(fromCellIdx);
+                if (Number.isNaN(fromIdx) || fromIdx === cell.imageIndex) return;
+                const fromCell = item.cells.find(c => c.imageIndex === fromIdx);
+                if (!fromCell) return;
+                if (isEmpty) {
+                    // Ziel leer → verschieben: Quelle wird leer, Ziel bekommt Bild
+                    cell.imageIndex = fromIdx;
+                    fromCell.imageIndex = null;
+                } else {
+                    // beide belegt → swap
+                    const tmp = fromCell.imageIndex;
+                    fromCell.imageIndex = cell.imageIndex;
+                    cell.imageIndex = tmp;
+                }
+                item.cells = normalizeCells(item.cells, columns, imgCount);
+                saver();
+                rerender();
+            });
+        });
+    };
+    rerender();
+
+    // ---------- Live-Update aus dem Settings-Modal ----------
+    // Template-/Spalten-Wechsel → Zellen neu aus Template bauen + neu rendern.
+    // Zeilenhöhe → nur Grid-Style aktualisieren (rebuild: false).
+    const onSettingsChanged = (e) => {
+        if (e.detail?.item?.id !== item.id) return;
+        if (!wrap.isConnected) {
+            document.removeEventListener('jule:gallerySettingsChanged', onSettingsChanged);
+            return;
+        }
+        const cols = applyGridStyle();
+        const mode = e.detail.mode || 'normalize';
+        if (mode === 'template') {
+            // Template gewechselt → komplett neu aus Template aufbauen
+            item.cells = buildCells(item.settings.template || item.settings.layout || 'equal', cols, (item.images || []).length);
+        } else if (mode === 'normalize') {
+            // Spalten geändert → bestehende Zellen reparieren (Merges bleiben erhalten)
+            item.cells = normalizeCells(item.cells, cols, (item.images || []).length);
+        }
+        // mode 'style' → nur Grid-Style (Zeilenhöhe), Zellen unverändert
+        rerender();
+    };
+    document.addEventListener('jule:gallerySettingsChanged', onSettingsChanged);
+
+    // ---------- Toolbar unter dem Grid: Bilder hinzufügen + Hinweis ----------
+    const toolbar = dom.create({parent: wrap, cssClassName: 'media-buttons-row gallery-editor-toolbar'});
+    textButton({
+        parent: toolbar, icon: 'plus', text: lang.t('images'), size: 'sm',
+        onClick: () => {
+            openMediaPicker({
+                item, saver, append: true,
+                renderThumbs: () => {
+                    // Neue Bilder anhängen → fehlende in freie Lücken platzieren + normalisieren
+                    const newCount = (item.images || []).length;
+                    item.cells = normalizeCells(item.cells, columns, newCount);
+                    saver();
+                    rerender();
+                },
+            });
+        },
+    });
+    textButton({
+        parent: toolbar, icon: 'upload', text: lang.t('upload'), size: 'sm',
+        onClick: async () => {
+            const {openFileSelect, openUploadModal} = await import('./upload.js');
+            const files = await openFileSelect({accept: 'image/*,video/*', multiple: true});
+            if (!files.length) return;
+            openUploadModal({
+                files,
+                onDone: (ids) => {
+                    item.images = item.images || [];
+                    item.images.push(...ids);
+                    const newCount = item.images.length;
+                    item.cells = normalizeCells(item.cells, columns, newCount);
+                    saver();
+                    rerender();
+                },
+            });
+        },
+    });
+    dom.create({
+        parent: toolbar, tagName: 'span', cssClassName: 'gallery-hint',
+        text: lang.t('galleryHint'),
+        attr: {title: lang.t('galleryHintTitle')},
+    });
+
+    return {rerender};
+};
+
 // ---------- Medien-Picker (Multi-Select mit Ctrl/Shift, Suche, Filter) ----------
-const openMediaPicker = ({item, saver, renderThumbs}) => {
+const openMediaPicker = ({item, saver, renderThumbs, single = false, onPickSingle = null, append = false}) => {
     ajax.loadMedia().then(res => {
-        const media = res.payload || [];
-        const existingIDs = item.images || [];
+        if (res.status !== 'success' || !Array.isArray(res.payload)) {
+            const {body, footer, close} = openModal({title: lang.t('selectMedia')});
+            dom.create({parent: body, cssClassName: 'media-picker-empty', text: res.msg || lang.t('noResults')});
+            dom.create({
+                parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn',
+                text: lang.t('close'), listeners: {click: () => close()},
+            });
+            return;
+        }
+        const media = res.payload;
+        const existingIDs = single ? [] : (item.images || []);
 
         // State
         const selectedIDs = new Set(existingIDs.filter(id => media.some(m => m.id === id)));
@@ -493,7 +943,7 @@ const openMediaPicker = ({item, saver, renderThumbs}) => {
         let tagFilter = '';
         let ratioFilter = '';
 
-        const {body, close} = openModal({title: lang.t('selectMedia'), wide: true});
+        const {body, footer, close} = openModal({title: lang.t('selectMedia'), wide: true});
 
         // Alle vorhandenen Tags sammeln
         const allTags = [...new Set(media.flatMap(m => m.tags || []))].sort();
@@ -517,7 +967,7 @@ const openMediaPicker = ({item, saver, renderThumbs}) => {
         dom.create({parent: ratioSel, tagName: 'option', attr: {value: 'square'}, text: lang.t('filterSquare')});
 
         const countLabel = dom.create({
-            parent: toolbar, tagName: 'span', cssClassName: 'media-picker-count',
+            parent: toolbar, tagName: 'span', cssClassName: 'media-picker-count' + (single ? ' hidden' : ''),
             text: `${selectedIDs.size} ${lang.t('selectedCount')}`,
         });
 
@@ -554,7 +1004,7 @@ const openMediaPicker = ({item, saver, renderThumbs}) => {
                 });
                 const img = dom.create({
                     parent: card, tagName: 'img',
-                    src: `/api/getImg/media/${thumbFile}`, attr: {alt: m.title || '', loading: 'lazy'},
+                    src: `/api/getImg/media/${thumbFile}`, attr: {alt: m.title || ''},
                 });
                 // Proportionen ermitteln und als data-Attribut speichern
                 img.addEventListener('load', () => {
@@ -572,6 +1022,12 @@ const openMediaPicker = ({item, saver, renderThumbs}) => {
                 card.addEventListener('click', (e) => {
                     e.preventDefault();
                     const id = m.id;
+                    // Single-Modus: Klick wählt sofort aus und schließt das Modal
+                    if (single) {
+                        onPickSingle?.(id);
+                        close();
+                        return;
+                    }
                     if (e.shiftKey && lastClickedID && lastClickedID !== id) {
                         // Bereich von lastClicked bis current
                         const ids = media.map(x => x.id);
@@ -585,6 +1041,9 @@ const openMediaPicker = ({item, saver, renderThumbs}) => {
                         // Toggle einzelner Eintrag
                         if (selectedIDs.has(id)) selectedIDs.delete(id);
                         else selectedIDs.add(id);
+                    } else if (append) {
+                        // Append-Modus: normaler Klick fügt hinzu (bestehende Auswahl bleibt erhalten)
+                        selectedIDs.add(id);
                     } else {
                         // Normaler Klick: nur diesen auswählen
                         selectedIDs.clear();
@@ -611,25 +1070,27 @@ const openMediaPicker = ({item, saver, renderThumbs}) => {
         tagSel.addEventListener('change', () => { tagFilter = tagSel.value; renderGrid(); });
         ratioSel.addEventListener('change', () => { ratioFilter = ratioSel.value; renderGrid(); });
 
-        // ---------- Footer: Abbrechen + Übernehmen ----------
-        const footer = dom.create({parent: body, cssClassName: 'media-picker-footer'});
+        // ---------- Footer: Abbrechen + Übernehmen (nur im Multi-Modus) ----------
+        const pickerFooter = dom.create({parent: footer, cssClassName: 'media-picker-footer'});
         dom.create({
-            parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn',
+            parent: pickerFooter, tagName: 'button', type: 'button', cssClassName: 'btn',
             text: lang.t('cancel'),
             listeners: {click: () => close()},
         });
-        dom.create({
-            parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
-            text: `${lang.t('addSelected')} (${selectedIDs.size})`,
-            listeners: {
-                click: () => {
-                    item.images = [...selectedIDs];
-                    saver();
-                    close();
-                    if (renderThumbs) renderThumbs();
+        if (!single) {
+            dom.create({
+                parent: pickerFooter, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
+                text: `${lang.t('addSelected')} (${selectedIDs.size})`,
+                listeners: {
+                    click: () => {
+                        item.images = [...selectedIDs];
+                        saver();
+                        close();
+                        if (renderThumbs) renderThumbs();
+                    },
                 },
-            },
-        });
+            });
+        }
 
         renderGrid();
     });
@@ -644,35 +1105,62 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
     const header = dom.create({parent, tagName: 'header', cssClassName: 'site-header editor-header'});
     dom.create({parent: header, tagName: 'h1', cssClassName: 'site-title', text: page.title || 'JuleCMS'});
 
-    // Navigation (rekursiv mit Untermenüs)
+    // Navigation wie im FE: Ebene 1 horizontal, Ebene 2 (Kinder der aktiven Seite) als Zeile darunter,
+    // ab Ebene 3 nested. Links mit ?edit=true.
     const nav = dom.create({parent: header, tagName: 'nav', cssClassName: 'main-nav'});
-    const ul = dom.create({parent: nav, tagName: 'ul', cssClassName: 'nav-level-0'});
-    const buildNavItems = (parentID, parentUl, depth) => {
-        const parent = structure.pages.find(p => p.id === parentID);
-        if (!parent?.children?.length) return;
-        parent.children
-            .map(id => structure.pages.find(p => p.id === id))
-            .filter(p => p && p.visible)
-            .forEach(p => {
-                // kompletter Pfad aus Vorfahren
-                const chain = [];
-                let cur = p;
-                while (cur && cur.id !== 'root') {
-                    chain.unshift(cur.slug || cur.id);
-                    cur = structure.pages.find(pg => (pg.children || []).includes(cur.id));
-                }
-                const path = chain.join('/');
-                const href = pageLang === 'de' ? `/${path}?edit=true` : `/${pageLang}/${path}?edit=true`;
-                const li = dom.create({parent: parentUl, tagName: 'li'});
-                dom.create({
-                    parent: li, tagName: 'a', href, text: p.title,
-                    cssClassName: p.id === page.id ? 'active' : '',
-                });
-                const subUl = dom.create({parent: li, tagName: 'ul', cssClassName: `nav-sub nav-level-${depth + 1}`});
-                buildNavItems(p.id, subUl, depth + 1);
-            });
+    const navPath = (p) => {
+        const chain = [];
+        let cur = p;
+        while (cur && cur.id !== 'root') {
+            chain.unshift(cur.slug || cur.id);
+            cur = structure.pages.find(pg => (pg.children || []).includes(cur.id));
+        }
+        return chain.join('/');
     };
-    buildNavItems('root', ul, 0);
+    const navHref = (p) => pageLang === 'de' ? `/${navPath(p)}?edit=true` : `/${pageLang}/${navPath(p)}?edit=true`;
+    const navLink = (p, parentUl) => {
+        const li = dom.create({parent: parentUl, tagName: 'li'});
+        dom.create({parent: li, tagName: 'a', href: navHref(p), text: p.title, cssClassName: p.id === page.id ? 'active' : ''});
+        return li;
+    };
+    const kidsOf = (parentID) => {
+        const parent = structure.pages.find(p => p.id === parentID);
+        return (parent?.children || []).map(id => structure.pages.find(p => p.id === id)).filter(p => p && p.visible);
+    };
+    // Ebene 1
+    const ul0 = dom.create({parent: nav, tagName: 'ul', cssClassName: 'nav-level-0'});
+    kidsOf('root').forEach(p => navLink(p, ul0));
+    // Ebene 2: Kinder der aktiven Seite als eigene Zeile; ab Ebene 3 nested
+    // aktive Seite bzw. nächster Vorfahr mit sichtbaren Kindern
+    const chain = [];
+    let cur = page;
+    while (cur && cur.id !== 'root') {
+        chain.unshift(cur);
+        cur = structure.pages.find(pg => (pg.children || []).includes(cur.id));
+    }
+    const activePage = chain.find(p => kidsOf(p.id).length) || {id: 'root'};
+    const level1 = (activePage.id || 'root') === 'root' ? [] : kidsOf(activePage.id);
+    if (level1.length) {
+        const ul1 = dom.create({parent: nav, tagName: 'ul', cssClassName: 'nav-level-1'});
+        const buildNested = (parentID, parentUl, depth) => {
+            kidsOf(parentID).forEach(p => {
+                const li = navLink(p, parentUl);
+                const kids = kidsOf(p.id);
+                if (kids.length) {
+                    const sub = dom.create({parent: li, tagName: 'ul', cssClassName: `nav-level-${depth + 1}`});
+                    buildNested(p.id, sub, depth + 1);
+                }
+            });
+        };
+        level1.forEach(p => {
+            const li = navLink(p, ul1);
+            const kids = kidsOf(p.id);
+            if (kids.length) {
+                const sub = dom.create({parent: li, tagName: 'ul', cssClassName: 'nav-level-2'});
+                buildNested(p.id, sub, 2);
+            }
+        });
+    }
 
     // Sprachumschalter
     const langSwitch = dom.create({parent: header, cssClassName: 'lang-switcher'});

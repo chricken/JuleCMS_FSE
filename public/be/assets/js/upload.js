@@ -21,43 +21,58 @@ export const openFileSelect = ({accept = 'image/*,video/*', multiple = true}) =>
     });
 });
 
-// ---------- Wasserzeichen-Auswahl (aufklappbar, Thumbnails + "kein Wasserzeichen") ----------
-const WatermarkPicker = ({selected, onChange}) => {
+// ---------- Wasserzeichen-Auswahl (aufklappbar, Multi-Select mit Thumbnail-Karten + Titel) ----------
+// selected: string[] (Array von Wasserzeichen-IDs), onChange(ids: string[])
+export const WatermarkPicker = ({selected = [], onChange}) => {
+    const sel = new Set(selected || []);
     const wrap = dom.create({cssClassName: 'wm-picker'});
     const toggle = dom.create({
         parent: wrap, tagName: 'button', type: 'button', cssClassName: 'wm-picker-toggle btn btn-sm',
         attr: {type: 'button'},
     });
     let open = false;
-    const list = dom.create({parent: wrap, cssClassName: 'wm-picker-list hidden'});
+    const list = dom.create({parent: wrap, cssClassName: 'wm-picker-list wm-picker-grid hidden'});
 
     const renderToggle = () => {
-        if (!selected) toggle.textContent = '— ' + lang.t('watermarks') + ' —';
+        const n = sel.size;
+        if (!n) toggle.textContent = '— ' + lang.t('watermarks') + ' —';
         else {
-            const wm = WatermarkPicker.cache?.find(w => w.id === selected);
-            toggle.textContent = wm ? wm.title : selected;
+            const names = WatermarkPicker.cache?.filter(w => sel.has(w.id)).map(w => w.title || w.id) || [];
+            toggle.textContent = `${lang.t('watermarks')} (${n})` + (names.length ? `: ${names.join(', ')}` : '');
+        }
+        toggle.classList.toggle('has-selection', n > 0);
+    };
+
+    const renderItems = () => {
+        dom.clear(list);
+        (WatermarkPicker.cache || []).forEach(wm => {
+            const item = dom.create({
+                parent: list, tagName: 'button', type: 'button',
+                cssClassName: 'wm-picker-item wm-picker-card' + (sel.has(wm.id) ? ' selected' : ''),
+                attr: {title: wm.title || wm.id, 'data-wm-id': wm.id},
+            });
+            dom.create({
+                parent: item, tagName: 'img', cssClassName: 'wm-thumb wm-picker-thumb',
+                src: `/api/getImg/watermarks/${wm.resized?.slice(-1)[0]?.filename || wm.filename}`, attr: {alt: ''},
+            });
+            dom.create({parent: item, tagName: 'span', cssClassName: 'wm-picker-title', text: wm.title || wm.id});
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (sel.has(wm.id)) sel.delete(wm.id);
+                else sel.add(wm.id);
+                item.classList.toggle('selected', sel.has(wm.id));
+                renderToggle();
+                onChange?.([...sel]);
+            });
+        });
+        if (!(WatermarkPicker.cache || []).length) {
+            dom.create({parent: list, cssClassName: 'wm-picker-empty', text: lang.t('noResults')});
         }
     };
 
     ajax.loadWatermarks().then(res => {
         WatermarkPicker.cache = res.payload || [];
-        // "Kein Wasserzeichen"
-        const noneBtn = dom.create({
-            parent: list, tagName: 'button', type: 'button',
-            cssClassName: 'wm-picker-item' + (selected ? '' : ' selected'),
-            attr: {title: lang.t('noImage') === 'Kein Bild' ? 'Kein Wasserzeichen' : 'No watermark'},
-            content: `<span class="wm-thumb wm-none">✕</span><span class="wm-title">—</span>`,
-            listeners: {click: () => { onChange(''); open = false; list.classList.add('hidden'); renderToggle(); [...list.children].forEach(c => c.classList.remove('selected')); noneBtn.classList.add('selected'); }},
-        });
-        WatermarkPicker.cache.forEach(wm => {
-            dom.create({
-                parent: list, tagName: 'button', type: 'button',
-                cssClassName: 'wm-picker-item' + (wm.id === selected ? ' selected' : ''),
-                attr: {title: wm.title},
-                content: `<img class="wm-thumb" src="/api/getImg/watermarks/${wm.filename}" alt=""><span class="wm-title">${wm.title || wm.id}</span>`,
-                listeners: {click: () => { onChange(wm.id); open = false; list.classList.add('hidden'); renderToggle(); [...list.children].forEach(c => c.classList.remove('selected')); }},
-            });
-        });
+        renderItems();
         renderToggle();
     });
 
@@ -79,10 +94,10 @@ export const openUploadModal = ({files, onDone}) => {
         description: '',
         altName: '',
         tags: '',
-        watermark: '',
+        watermarks: [],   // Array von Wasserzeichen-IDs (mehrere möglich)
     }));
 
-    const {body, close} = openModal({title: `${lang.t('upload')} (${files.length})`, wide: true});
+    const {body, footer, close} = openModal({title: `${lang.t('upload')} (${files.length})`, wide: true});
 
     const grid = dom.create({parent: body, cssClassName: 'upload-grid'});
 
@@ -133,19 +148,19 @@ export const openUploadModal = ({files, onDone}) => {
         tagsIn.addEventListener('input', () => { meta.tags = tagsIn.value; });
 
         const wmPicker = WatermarkPicker({
-            selected: meta.watermark,
-            onChange: (id) => { meta.watermark = id; },
+            selected: meta.watermarks,
+            onChange: (ids) => { meta.watermarks = ids; },
         });
         card.append(wmPicker);
     });
 
     // Progress-Bar + Upload-Button
-    const footer = dom.create({parent: body, cssClassName: 'upload-footer'});
-    const progressWrap = dom.create({parent: footer, cssClassName: 'upload-progress hidden'});
+    const uploadFooter = dom.create({parent: footer, cssClassName: 'upload-footer'});
+    const progressWrap = dom.create({parent: uploadFooter, cssClassName: 'upload-progress hidden'});
     const progressBar = dom.create({parent: progressWrap, cssClassName: 'upload-progress-bar'});
     const progressText = dom.create({parent: progressWrap, cssClassName: 'upload-progress-text', text: '0%'});
     const uploadBtn = textButton({
-        parent: footer, icon: 'upload', text: lang.t('upload'), variant: 'primary',
+        parent: uploadFooter, icon: 'upload', text: lang.t('upload'), variant: 'primary',
         onClick: null,
         attr: {},
     });
@@ -186,7 +201,7 @@ export const uploadFiles = ({metas, onProgress}) => new Promise((resolve, reject
         fd.append('description', meta.description);
         fd.append('altName', meta.altName);
         fd.append('tags', meta.tags);
-        fd.append('watermark', meta.watermark);
+        (meta.watermarks || []).forEach(wmId => fd.append('watermark', wmId));
 
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/saveMedia');

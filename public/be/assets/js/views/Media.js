@@ -11,7 +11,7 @@ import dom from '../dom.js';
 import ajax from '../ajax.js';
 import lang from '../lang.js';
 import {openModal} from '../modal.js';
-import {openFileSelect, openUploadModal} from '../upload.js';
+import {openFileSelect, openUploadModal, WatermarkPicker} from '../upload.js';
 import {iconButton, textButton} from '../icons.js';
 import {shortFilename, makeClearable} from '../helpers.js';
 
@@ -49,7 +49,8 @@ export const openMediaModal = async () => {
     let ratioFilter = '';
     let grid = null;
     let countLabel = null;
-    let tagSel = null;
+    const selectedTags = new Set();   // aktuell ausgewählte Tag-Filter (Tags als Karten, nicht Liste)
+    let tagFilterWrap = null;
 
     // ---------- Toolbar: Upload + Suche + Proportionen + Tags + Zähler ----------
     const toolbar = dom.create({parent: body, cssClassName: 'modal-toolbar media-modal-toolbar'});
@@ -72,7 +73,10 @@ export const openMediaModal = async () => {
     makeClearable(searchIn);
     searchIn.addEventListener('input', debounce(() => { searchText = searchIn.value.trim(); applyFilters(); }, 250));
 
-    const ratioSel = dom.create({parent: toolbar, tagName: 'select', cssClassName: 'input media-picker-filter'});
+    // Proportionen + Tags in gemeinsamer Gruppe nebeneinander –
+    // klappt der Tag-Filter auf, wächst die Gruppe und verdrängt das Grid darunter
+    const filterGroup = dom.create({parent: toolbar, cssClassName: 'media-filter-group'});
+    const ratioSel = dom.create({parent: filterGroup, tagName: 'select', cssClassName: 'input media-picker-filter'});
     dom.create({parent: ratioSel, tagName: 'option', attr: {value: ''}, text: `${lang.t('filterRatio')}: ${lang.t('filterAll')}`});
     dom.create({parent: ratioSel, tagName: 'option', attr: {value: 'landscape'}, text: lang.t('filterLandscape')});
     dom.create({parent: ratioSel, tagName: 'option', attr: {value: 'portrait'}, text: lang.t('filterPortrait')});
@@ -80,18 +84,50 @@ export const openMediaModal = async () => {
     dom.create({parent: ratioSel, tagName: 'option', attr: {value: 'panorama'}, text: lang.t('filterPanorama')});
     ratioSel.addEventListener('change', () => { ratioFilter = ratioSel.value; applyFilters(); });
 
-    tagSel = dom.create({
-        parent: toolbar, tagName: 'select',
-        cssClassName: 'input media-picker-filter media-tags-filter',
-        attr: {multiple: 'multiple', size: '3', title: lang.t('filterTags')},
+    // ---------- Tag-Filter: Karten in zusammenklappbarem Container ----------
+    const TAG_FILTER_OPEN_KEY = 'juleMediaTagFilterOpen';
+    const updateTagHeader = () => {
+        if (tagFilterHeader) tagFilterHeader.textContent = `${lang.t('filterTags')}${selectedTags.size ? ` (${selectedTags.size})` : ''}`;
+    };
+    let tagFilterHeader = null;
+    tagFilterWrap = dom.create({parent: filterGroup, cssClassName: 'tag-filter-collapse' + (localStorage.getItem(TAG_FILTER_OPEN_KEY) === '1' ? ' open' : '')});
+    tagFilterHeader = dom.create({
+        parent: tagFilterWrap, tagName: 'button', type: 'button',
+        cssClassName: 'tag-filter-header', attr: {title: lang.t('filterTags')},
     });
-    tagSel.addEventListener('change', () => applyFilters());
+    updateTagHeader();
+    tagFilterHeader.addEventListener('click', () => {
+        const open = tagFilterWrap.classList.toggle('open');
+        localStorage.setItem(TAG_FILTER_OPEN_KEY, open ? '1' : '');
+    });
+    const tagFilterBody = dom.create({parent: tagFilterWrap, cssClassName: 'tag-filter-body'});
+    const renderTagCards = () => {
+        dom.clear(tagFilterBody);
+        const allTags = [...new Set(allMedia.flatMap(m => m.tags || []))].sort();
+        const mkCard = (tag, label) => {
+            const card = dom.create({
+                parent: tagFilterBody, tagName: 'button', type: 'button',
+                cssClassName: 'tag-card' + (selectedTags.has(tag) ? ' selected' : ''),
+                text: label, attr: {'data-tag': tag},
+            });
+            card.addEventListener('click', () => {
+                if (selectedTags.has(tag)) selectedTags.delete(tag);
+                else selectedTags.add(tag);
+                card.classList.toggle('selected');
+                updateTagHeader();
+                applyFilters();
+            });
+        };
+        mkCard('__none__', '∅ ' + lang.t('noTag'));
+        allTags.forEach(t => mkCard(t, t));
+    };
 
     countLabel = dom.create({parent: toolbar, tagName: 'span', cssClassName: 'media-picker-count', text: ''});
 
     // ---------- Grid über die volle Modal-Breite (5 Spalten) ----------
     const scroll = dom.create({parent: body, cssClassName: 'media-grid-scroll'});
     grid = dom.create({parent: scroll, cssClassName: 'media-grid media-grid-5'});
+    setupGridDrop();
 
     // ---------- Filter ----------
     const matchesFilter = (m, ratioCat) => {
@@ -104,13 +140,13 @@ export const openMediaModal = async () => {
     };
 
     const applyFilters = () => {
-        const selectedTags = tagSel ? [...tagSel.selectedOptions].map(o => o.value) : [];
+        const selTags = [...selectedTags];
         let visible = 0;
         cards.forEach(({m, card, ratio}) => {
             let ok = matchesFilter(m, ratio.cat);
-            if (ok && selectedTags.length) {
+            if (ok && selTags.length) {
                 const tags = m.tags || [];
-                ok = tags.some(t => selectedTags.includes(t)) || (selectedTags.includes('__none__') && tags.length === 0);
+                ok = tags.some(t => selTags.includes(t)) || (selTags.includes('__none__') && tags.length === 0);
             }
             card.classList.toggle('hidden', !ok);
             if (ok) visible++;
@@ -131,27 +167,34 @@ export const openMediaModal = async () => {
         }
     }, 300);
 
+    const clearDropMarks = () => {
+        grid?.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+        grid?.classList.remove('drag-active');
+    };
+
     const setupDnD = (card, m) => {
         card.draggable = true;
         card.addEventListener('dragstart', (e) => {
             dragId = m.id;
             card.classList.add('dragging');
+            grid?.classList.add('drag-active');
             e.dataTransfer.effectAllowed = 'move';
             e.dataTransfer.setData('text/plain', m.id);
         });
         card.addEventListener('dragend', () => {
             card.classList.remove('dragging');
-            grid?.querySelectorAll('.drop-before, .drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+            clearDropMarks();
             dragId = null;
         });
         card.addEventListener('dragover', (e) => {
             if (!dragId || dragId === m.id) return;
             e.preventDefault();
             e.dataTransfer.dropEffect = 'move';
+            grid?.classList.add('drag-active');
             const rect = card.getBoundingClientRect();
             const before = (e.clientX - rect.left) < rect.width / 2;
-            card.classList.toggle('drop-before', before);
-            card.classList.toggle('drop-after', !before);
+            clearDropMarks();
+            card.classList.add(before ? 'drop-before' : 'drop-after');
         });
         card.addEventListener('dragleave', () => card.classList.remove('drop-before', 'drop-after'));
         card.addEventListener('drop', (e) => {
@@ -163,10 +206,84 @@ export const openMediaModal = async () => {
             const before = (e.clientX - rect.left) < rect.width / 2;
             if (before) grid.insertBefore(dragEl, card);
             else grid.insertBefore(dragEl, card.nextSibling);
-            card.classList.remove('drop-before', 'drop-after');
+            clearDropMarks();
             saveOrder();
         });
     };
+
+    // Findet die Einfügeposition im Grid anhand der Mauskoordinaten – auch in den Gaps zwischen
+    // Karten (reihenbasiert, damit es im Mehrspalten-Grid korrekt ist).
+    // Rückgabe: {el, before} – vor/nach diesem Element einfügen, oder null wenn Grid leer.
+    const findDropTarget = (x, y) => {
+        const cards = [...grid.querySelectorAll('.media-card:not(.dragging):not(.hidden)')];
+        if (!cards.length) return null;
+        // Karten nach visuellen Reihen gruppieren (gleiche Oberkante)
+        const rows = [];
+        for (const card of cards) {
+            const r = card.getBoundingClientRect();
+            let row = rows.find(row => Math.abs(row.top - r.top) < r.height / 2);
+            if (!row) { row = {top: r.top, cards: []}; rows.push(row); }
+            row.cards.push({el: card, rect: r});
+        }
+        rows.sort((a, b) => a.top - b.top);
+        // Zielreihe: erste Reihe deren Unterkante unterhalb der Maus liegt, sonst letzte Reihe
+        const targetRow = rows.find(row => y < row.cards[0].rect.bottom) || rows[rows.length - 1];
+        // Innerhalb der Reihe: erste Karte deren horizontale Mitte rechts der Maus liegt → davor
+        for (const {el, rect} of targetRow.cards) {
+            if (x < rect.left + rect.width / 2) return {el, before: true};
+        }
+        // Maus rechts aller Karten dieser Reihe → vor erste Karte der nächsten Reihe, sonst ans Ende
+        const rowIdx = rows.indexOf(targetRow);
+        if (rowIdx < rows.length - 1) return {el: rows[rowIdx + 1].cards[0].el, before: true};
+        const last = targetRow.cards[targetRow.cards.length - 1];
+        return {el: last.el, before: false};
+    };
+
+    // Grid selbst ist Drop-Bereich: auch zwischen den Karten (Gap) an exakter Position droppen
+    // Als function-Deklaration (hoisted), damit der Aufruf oben vor der Deklaration funktioniert.
+    function setupGridDrop() {
+        if (!grid || grid.dataset.dnd) return;
+        grid.dataset.dnd = '1';
+        grid.addEventListener('dragover', (e) => {
+            if (!dragId) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            grid.classList.add('drag-active');
+            if (!e.target.closest('.media-card')) {
+                // Maus im Gap/leeren Bereich → exakte Position per Koordinaten bestimmen
+                clearDropMarks();
+                const target = findDropTarget(e.clientX, e.clientY);
+                if (target) target.el.classList.add(target.before ? 'drop-before' : 'drop-after');
+            }
+        });
+        grid.addEventListener('dragleave', (e) => {
+            if (!grid.contains(e.relatedTarget)) clearDropMarks();
+        });
+        grid.addEventListener('drop', (e) => {
+            if (!dragId) return;
+            e.preventDefault();
+            const dragEl = grid.querySelector(`[data-media-id="${CSS.escape(dragId)}"]`);
+            const card = e.target.closest('.media-card');
+            if (dragEl && card && card !== dragEl) {
+                // Direkt auf einer Karte → links/rechts der Hälfte
+                const rect = card.getBoundingClientRect();
+                const before = (e.clientX - rect.left) < rect.width / 2;
+                if (before) grid.insertBefore(dragEl, card);
+                else grid.insertBefore(dragEl, card.nextSibling);
+            } else if (dragEl) {
+                // Im Gap/leeren Bereich → exakte Position per findDropTarget
+                const target = findDropTarget(e.clientX, e.clientY);
+                if (target) {
+                    if (target.before) grid.insertBefore(dragEl, target.el);
+                    else grid.insertBefore(dragEl, target.el.nextSibling);
+                } else {
+                    grid.appendChild(dragEl);
+                }
+            }
+            clearDropMarks();
+            saveOrder();
+        });
+    }
 
     // ---------- Karten ins Grid ----------
     const renderCards = () => {
@@ -196,7 +313,7 @@ export const openMediaModal = async () => {
                 const thumb = m.resized?.slice(-1)[0]?.filename || m.filename;
                 const img = dom.create({
                     parent: thumbWrap, tagName: 'img', cssClassName: 'media-thumb',
-                    src: `/api/getImg/media/${thumb}`, attr: {alt: m.altName || m.title || '', loading: 'lazy'},
+                    src: `/api/getImg/media/${thumb}`, attr: {alt: m.altName || m.title || ''},
                 });
                 img.addEventListener('load', () => {
                     if (!ratio.w && img.naturalWidth) {
@@ -255,22 +372,15 @@ export const openMediaModal = async () => {
     const reload = async () => {
         const res = await ajax.loadMedia();
         allMedia = res.payload || [];
-        // Tag-Optionen aktualisieren
-        if (tagSel) {
-            const selected = [...tagSel.selectedOptions].map(o => o.value);
-            dom.clear(tagSel);
-            dom.create({parent: tagSel, tagName: 'option', attr: {value: '__none__'}, text: '∅ ' + lang.t('noTag')});
-            [...new Set(allMedia.flatMap(m => m.tags || []))].sort().forEach(t => {
-                const opt = dom.create({parent: tagSel, tagName: 'option', attr: {value: t}, text: t});
-                if (selected.includes(t)) opt.selected = true;
-            });
-        }
+        // Tag-Karten neu aufbauen (Auswahl bleibt erhalten)
+        renderTagCards();
         renderCards();
     };
 
     // ---------- Bearbeiten-Modal (Styleguide: .form / .form-field / .form-hint--file) ----------
     const openEditMedia = (m, onSaved) => {
-        const {body: editBody, close: editClose} = openModal({title: `${lang.t('edit')}: ${m.title || m.id}`});
+        // Kein Modal-Titel – der Dateiname steht im Formular (Header bleibt wegen Close-Button)
+        const {body: editBody, footer: editFooter, close: editClose} = openModal({title: ''});
         const form = dom.create({parent: editBody, tagName: 'form', cssClassName: 'form media-edit-form'});
 
         // Dateiname: klein, monospace, gekürzt (erste 15 Zeichen + … + Suffix), voller Name als Tooltip
@@ -305,8 +415,21 @@ export const openMediaModal = async () => {
             tagName: 'input', type: 'text', cssClassName: 'input', attr: {value: (m.tags || []).join(', ')},
         }), lang.t('commaSeparated'));
 
-        const actions = dom.create({parent: form, cssClassName: 'form-actions'});
-        textButton({parent: actions, text: lang.t('save'), variant: 'primary', type: 'submit'});
+        // Wasserzeichen-Auswahl (aufklappbar, Multi-Select mit Thumbnails + Titel)
+        let selectedWatermarks = Array.isArray(m.watermarks) ? m.watermarks : (m.watermark ? [m.watermark] : []);
+        const wmWrap = dom.create({parent: form, cssClassName: 'form-field'});
+        dom.create({parent: wmWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('watermarks')});
+        const wmPicker = WatermarkPicker({
+            selected: selectedWatermarks,
+            onChange: (ids) => { selectedWatermarks = ids; },
+        });
+        wmWrap.append(wmPicker);
+
+        const actions = dom.create({parent: editFooter, cssClassName: 'form-actions'});
+        textButton({
+            parent: actions, text: lang.t('save'), variant: 'primary', type: 'button',
+            onClick: () => form.requestSubmit(),
+        });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
@@ -316,9 +439,18 @@ export const openMediaModal = async () => {
                 description: desc.value,
                 altName: alt.value,
                 tags: tags.value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
+                watermarks: selectedWatermarks,
             });
             editClose();
             onSaved?.();
+        });
+
+        // Bild-Vorschau unter den Einstellungen, volle Modal-Breite (mittlere Auflösungsstufe)
+        const resized = m.resized || [];
+        const thumbFile = resized.find(r => r.width <= 1600)?.filename || resized[0]?.filename || m.filename;
+        dom.create({
+            parent: editBody, tagName: 'img', cssClassName: 'media-edit-preview',
+            src: `/api/getImg/media/${thumbFile}`, attr: {alt: m.altName || m.title || ''},
         });
     };
 

@@ -27,7 +27,7 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
         attr: {contenteditable: 'false'},
     });
     const header = dom.create({parent: modal, cssClassName: 'modal-header'});
-    dom.create({parent: header, tagName: 'h2', cssClassName: 'modal-title', text: title});
+    if (title) dom.create({parent: header, tagName: 'h2', cssClassName: 'modal-title', text: title});
     iconButton({
         parent: header, icon: 'close', title: lang.t('close'), extraCls: 'modal-close',
         onClick: () => closeModal(),
@@ -35,6 +35,8 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
     const body = dom.create({parent: modal, cssClassName: 'modal-body'});
     if (typeof content === 'string') body.innerHTML = content;
     else if (content instanceof Node) body.append(content);
+    // Fester Footer am unteren Modal-Rand (scrollt nicht mit) – Bedienelemente immer erreichbar
+    const footer = dom.create({parent: modal, cssClassName: 'modal-footer'});
 
     const closeModal = () => {
         overlay.remove();
@@ -49,12 +51,12 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
             document.removeEventListener('keydown', esc);
         }
     });
-    return {modal, body, close: closeModal};
+    return {modal, body, footer, close: closeModal};
 };
 
 // ---------- Login-Modal ----------
 export const openLoginModal = ({passwordSet = true, onSuccess}) => {
-    const {body, close} = openModal({title: lang.t('login')});
+    const {body, footer, close} = openModal({title: lang.t('login')});
     const form = dom.create({parent: body, tagName: 'form', cssClassName: 'form login-form'});
 
     if (!passwordSet) {
@@ -67,8 +69,9 @@ export const openLoginModal = ({passwordSet = true, onSuccess}) => {
     }));
     const err = dom.create({parent: form, cssClassName: 'form-error hidden'});
     const btn = dom.create({
-        parent: form, tagName: 'button', type: 'submit', cssClassName: 'btn btn-primary',
+        parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
         text: passwordSet ? lang.t('login') : lang.t('save'),
+        listeners: {click: () => form.requestSubmit()},
     });
 
     form.addEventListener('submit', async (e) => {

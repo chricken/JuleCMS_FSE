@@ -33,6 +33,20 @@ const initAccordions = () => {
     });
 };
 
+// Hamburger-Menü: Toggle + schließen beim Link-Klick
+const initNav = () => {
+    document.querySelectorAll('.main-nav .nav-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const nav = btn.closest('.main-nav');
+            const open = nav.classList.toggle('open');
+            btn.setAttribute('aria-expanded', String(open));
+        });
+    });
+    document.querySelectorAll('.main-nav a').forEach(a => {
+        a.addEventListener('click', () => a.closest('.main-nav')?.classList.remove('open'));
+    });
+};
+
 const initAdminLink = () => {
     // Admin-Link im Footer hängt ?edit=true an die aktuelle URL an
     document.querySelectorAll('a.admin-link[data-admin]').forEach(link => {
@@ -46,5 +60,6 @@ const initAdminLink = () => {
 };
 
 initSlideshows();
+initNav();
 initAccordions();
 initAdminLink();
