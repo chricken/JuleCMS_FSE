@@ -47,13 +47,16 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
         });
         const row = dom.create({
             parent: node, cssClassName: 'structure-row',
-            attr: {draggable: p.id !== 'root' ? 'true' : 'false'},
+            attr: {draggable: (p.id !== 'root' && !p.is404) ? 'true' : 'false'},
         });
         dom.create({parent: row, cssClassName: 'structure-indent', text: '　'.repeat(depth)});
         dom.create({
             parent: row, tagName: 'span', cssClassName: 'structure-title' + (p.id === page.id ? ' active' : ''),
             text: p.title || p.id,
         });
+        if (p.is404) {
+            dom.create({parent: row, cssClassName: 'badge badge-primary', text: '404'});
+        }
 
         // ---------- Actions (Styleguide: .row-actions + .icon-btn-sm mit SVG) ----------
         const actions = dom.create({parent: row, cssClassName: 'row-actions structure-actions'});
@@ -108,8 +111,8 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
             },
         });
 
-        // Löschen
-        if (p.id !== 'root') {
+        // Löschen (nicht für root und nicht für die 404-Seite)
+        if (p.id !== 'root' && !p.is404) {
             iconButton({
                 parent: actions, icon: 'trash', size: 'sm', variant: 'danger', title: lang.t('delete'),
                 onClick: async () => {
@@ -126,7 +129,7 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
             .forEach(child => renderNode(child, children, depth + 1));
 
         // ---------- Drag & Drop: before / after / into ----------
-        if (p.id !== 'root') {
+        if (p.id !== 'root' && !p.is404) {
             row.addEventListener('dragstart', (e) => {
                 e.dataTransfer.setData('text/page-id', p.id);
                 e.dataTransfer.effectAllowed = 'move';

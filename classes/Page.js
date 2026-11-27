@@ -21,6 +21,7 @@ class Page {
         ogTitle = '',
         ogDescription = '',
         ogImage = '',
+        is404 = false,          // 404-Fehlerseite (wird als 404.html in den SSG-Cache geschrieben)
         crDate = null,
         chDate = null,
     } = {}) {
@@ -30,6 +31,7 @@ class Page {
             metaTitle, metaDescription, metaKeywords,
             ogTitle, ogDescription, ogImage,
         });
+        if (is404) this.is404 = true;
         this.id = id || helpers.createID();
         this.crDate = crDate || Date.now();
         this.chDate = chDate || Date.now();

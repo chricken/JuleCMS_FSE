@@ -212,7 +212,7 @@ Bekannte Legacy-Pain-Points (bewusst adressiert): zwei getrennte Code-Welten (Ba
 
 - Newsletter-Versand (nodemailer) – Endpunkte teilweise Stubs
 - Drag & Drop im Editor – API vorhanden, UI-Handler rudimentär
-- 404-Fallback: wenn kein Cache-Eintrag existiert, wird die Theme-Shell geliefert (clientseitiges 404-Rendering fehlt)
+- 404-Seite: beim Init wird automatisch eine CMS-Seite `page404` (`is404: true`, `visible: false`, Kind von root) angelegt. Beim SSG wird sie als `public/cache/[lang/]404.html` geschrieben (nicht als Slug-Pfad). `server.js` liefert bei fehlendem Cache-Eintrag die `404.html` mit HTTP-Status 404. Im Structure-Modal mit „404“-Badge, nicht löschbar/verschiebbar (serverseitig geschützt). Im Editor bearbeitbar über `/404?edit=true`.
 - Mehrsprachige Felder (title_en etc.) im Editor noch nicht direkt bearbeitbar
 - Theme-Wechsel zur Laufzeit triggert SSG, aber Editor-CSS lädt statisch
 - Alte Medien (vor WM-Feature) haben kein `full`-Feld → Lightbox nutzt größtes resized

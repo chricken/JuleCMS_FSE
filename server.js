@@ -89,10 +89,20 @@ const resolvePage = async (req, res, next) => {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.sendFile(cacheFile, {root: '.'});
     } catch {
-        // Kein Cache-Eintrag → Fallback: Editor-Shell, die clientseitig 404 rendert
-        const theme = settings.get('theme') || 'default';
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        return res.sendFile(`./themes/${theme}/index.html`, {root: '.'});
+        // Kein Cache-Eintrag → 404-Fehlerseite aus dem SSG-Cache mit HTTP 404
+        const nf404 = lang === defaultLang ? 'public/cache/404.html' : `public/cache/${lang}/404.html`;
+        try {
+            await fs.access(nf404);
+            res.status(404);
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            return res.sendFile(nf404, {root: '.'});
+        } catch {
+            // 404.html fehlt auch → Fallback: Theme-Shell (Editor/erste Installation)
+            res.status(404);
+            const theme = settings.get('theme') || 'default';
+            res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            return res.sendFile(`./themes/${theme}/index.html`, {root: '.'});
+        }
     }
 };
 
