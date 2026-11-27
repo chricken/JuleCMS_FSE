@@ -7,6 +7,7 @@ class Image {
         id = null,
         title = '',
         filename = '',
+        full = undefined,   // Full-Size-Datei mit Wasserzeichen (für Lightbox), z.B. <id>_full.png
         tags = [],
         resized = [],
         description = '',
@@ -29,6 +30,7 @@ class Image {
             watermarks: wms,
             description, altName, resized, width, height,
         });
+        if (full) this.full = full;
         this.id = id || helpers.createID();
         this.crDate = crDate ? +crDate : Date.now();
         this.chDate = chDate ? +chDate : Date.now();

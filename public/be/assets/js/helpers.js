@@ -3,6 +3,7 @@
 // Client-seitige Helper (BE + FE-Editor)
 
 import {setIcon} from './icons.js';
+import lang from './lang.js';
 
 // Macht ein Eingabefeld "clearable": kleiner X-Icon-Button rechts im Feld.
 // Klick → Feld leeren, input/change-Event feuern (damit Listener reagieren), Fokus setzen.
@@ -64,6 +65,30 @@ export const makeSwitch = (input, labelText = '') => {
     track.setAttribute('aria-hidden', 'true');
     label.appendChild(track);
     return input;
+};
+
+// Button während async-Save in Working-Zustand versetzen:
+// disabled + .btn-saving + Spinner (refresh-Icon rotiert per CSS) + Text "Speichern…".
+// Aufruf zum Wiederherstellen: setBtnSaving(btn, false, {idleIcon:'check', idleText: lang.t('save')})
+export const setBtnSaving = (btn, saving, {idleIcon = null, idleText = ''} = {}) => {
+    if (!btn) return;
+    btn.disabled = saving;
+    btn.classList.toggle('btn-saving', saving);
+    let iconSpan = btn.querySelector('.btn-icon');
+    const textSpan = [...btn.querySelectorAll('span')].find(s => !s.classList.contains('btn-icon'));
+    if (saving) {
+        if (!iconSpan) {
+            iconSpan = document.createElement('span');
+            iconSpan.className = 'btn-icon';
+            iconSpan.setAttribute('aria-hidden', 'true');
+            btn.insertBefore(iconSpan, btn.firstChild);
+        }
+        setIcon(iconSpan, 'refresh');
+        if (textSpan) textSpan.textContent = lang.t('saving');
+    } else {
+        if (iconSpan && idleIcon) setIcon(iconSpan, idleIcon);
+        if (textSpan && idleText) textSpan.textContent = idleText;
+    }
 };
 
 // Dateinamen gekürzt anzeigen: erste `max` Zeichen + "…" + Suffix (Endung).

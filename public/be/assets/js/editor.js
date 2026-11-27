@@ -96,21 +96,39 @@ const initSSGStatusBar = () => {
     });
     const text = dom.create({parent: bar, cssClassName: 'ssg-status-text', text: lang.t('ssgRendering')});
     let visible = false;
+    let doneTimer = null;
     const poll = async () => {
+        let nextDelay = 2000;
         try {
             const status = await ajax.ssgStatus();
-            if (status.status === 'rendering' || status.status === 'pending') {
+            const job = status.renderJob;
+            if (job && job.status === 'running') {
+                // Fortschritt des Render-All Jobs: "Bilder: n/39" / "Seiten: n/10"
+                if (!visible) { bar.classList.remove('hidden'); visible = true; }
+                nextDelay = 500;
+                if (job.phase === 'images') {
+                    text.textContent = lang.t('renderImages', {done: job.imagesDone, total: job.imagesTotal});
+                } else {
+                    text.textContent = `${lang.t('renderImages', {done: job.imagesDone, total: job.imagesTotal})} · ${lang.t('renderPages', {done: job.pagesDone, total: job.pagesTotal})}`;
+                }
+            } else if (job && job.status === 'done') {
+                if (!visible) { bar.classList.remove('hidden'); visible = true; }
+                text.textContent = lang.t('renderAllDone', {images: job.imagesTotal, pages: job.pagesTotal});
+                clearTimeout(doneTimer);
+                doneTimer = setTimeout(() => { bar.classList.add('hidden'); visible = false; }, 4000);
+            } else if (status.status === 'rendering' || status.status === 'pending') {
                 if (!visible) { bar.classList.remove('hidden'); visible = true; }
                 text.textContent = status.status === 'rendering' ? lang.t('ssgRendering') : `${lang.t('ssgRendering')} (${status.dirtyCount})`;
             } else if (status.status === 'done') {
                 if (!visible) { bar.classList.remove('hidden'); visible = true; }
                 text.textContent = lang.t('ssgDone');
-                setTimeout(() => { bar.classList.add('hidden'); visible = false; }, 3000);
+                clearTimeout(doneTimer);
+                doneTimer = setTimeout(() => { bar.classList.add('hidden'); visible = false; }, 3000);
             } else {
                 if (visible) { bar.classList.add('hidden'); visible = false; }
             }
         } catch {}
-        setTimeout(poll, 2000);
+        setTimeout(poll, nextDelay);
     };
     poll();
     return bar;

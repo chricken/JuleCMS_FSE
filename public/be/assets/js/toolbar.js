@@ -112,7 +112,7 @@ export const initToolbar = ({page, structure, lang: pageLang}) => {
         setIcon(btn, tool.icon);
     });
 
-    // Render-All Button
+    // Render-All Button (rendert auch alle Wasserzeichen-Bilder neu – kann dauern)
     const renderBtn = dom.create({
         parent: toolbar,
         tagName: 'button',
@@ -122,10 +122,28 @@ export const initToolbar = ({page, structure, lang: pageLang}) => {
         listeners: {
             click: async (e) => {
                 e.preventDefault();
+                renderBtn.disabled = true;
+                renderBtn.classList.add('working');
+                setIcon(renderBtn, 'refresh');
                 try {
-                    await ajax.renderAll();
+                    await ajax.renderAll();   // startet Job, antwortet sofort mit jobId
+                    // Button bleibt disabled + spinnernd, bis der Job fertig ist (Poll via ssgStatus)
+                    const pollTimer = setInterval(async () => {
+                        try {
+                            const st = await ajax.ssgStatus();
+                            const job = st.renderJob;
+                            if (!job || job.status !== 'running') {
+                                clearInterval(pollTimer);
+                                renderBtn.disabled = false;
+                                renderBtn.classList.remove('working');
+                            }
+                        } catch { clearInterval(pollTimer); renderBtn.disabled = false; renderBtn.classList.remove('working'); }
+                    }, 500);
                 } catch (err) {
                     console.error('Render-All Fehler:', err);
+                    if (window.juleError) window.juleError('Render-All: ' + (err.message || err));
+                    renderBtn.disabled = false;
+                    renderBtn.classList.remove('working');
                 }
             },
         },

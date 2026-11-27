@@ -1,7 +1,9 @@
 'use strict';
 
 // Frontend-Skript für statische Seiten (aus dem SSG-Cache oder Fallback).
-// Slideshow-Logik, Akkordeon-Toggle – alles lightweight ohne Editor.
+// Slideshow-Logik, Akkordeon-Toggle, Lightbox – alles lightweight ohne Editor.
+
+import {initLightbox} from '/assets/js/lightbox.js';
 
 const initSlideshows = () => {
     document.querySelectorAll('.block-slideshow').forEach(slideshow => {
@@ -63,3 +65,4 @@ initSlideshows();
 initNav();
 initAccordions();
 initAdminLink();
+initLightbox();

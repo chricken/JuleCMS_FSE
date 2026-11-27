@@ -287,6 +287,8 @@ body {
 }
 .toolbar-btn svg { width: 1.3rem; height: 1.3rem; }
 .toolbar-btn:hover { background: var(--color-primary); }
+.toolbar-btn:disabled { opacity: 0.6; cursor: wait; }
+.toolbar-btn.working svg { animation: btn-spin 0.9s linear infinite; }
 .toolbar-drag-handle { cursor: grab; }
 .toolbar-drag-handle:active { cursor: grabbing; }
 .floating-toolbar.dragging { opacity: 0.75; }
@@ -510,6 +512,11 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-sm, .btn-small { padding: 0.2rem 0.5rem; font-size: 0.8rem; }
 .btn-icon { display: inline-flex; align-items: center; }
 .btn-icon svg { width: 14px; height: 14px; }
+
+/* Working-Zustand: Button ausgegraut + Spinner rotiert */
+.btn:disabled { opacity: 0.65; cursor: wait; }
+.btn-saving .btn-icon svg { animation: btn-spin 0.9s linear infinite; }
+@keyframes btn-spin { to { transform: rotate(360deg); } }
 
 /* ---------- Icon-Buttons (Aktionen ohne Text) ---------- */
 .icon-btn, .btn-icon-only {

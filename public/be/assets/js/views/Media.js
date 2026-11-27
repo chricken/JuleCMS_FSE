@@ -13,7 +13,7 @@ import lang from '../lang.js';
 import {openModal} from '../modal.js';
 import {openFileSelect, openUploadModal, WatermarkPicker} from '../upload.js';
 import {iconButton, textButton} from '../icons.js';
-import {shortFilename, makeClearable} from '../helpers.js';
+import {shortFilename, makeClearable, setBtnSaving} from '../helpers.js';
 
 // ---------- Proportionen ----------
 const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
@@ -426,23 +426,29 @@ export const openMediaModal = async () => {
         wmWrap.append(wmPicker);
 
         const actions = dom.create({parent: editFooter, cssClassName: 'form-actions'});
-        textButton({
-            parent: actions, text: lang.t('save'), variant: 'primary', type: 'button',
+        const saveBtn = textButton({
+            parent: actions, icon: 'check', text: lang.t('save'), variant: 'primary', type: 'button',
             onClick: () => form.requestSubmit(),
         });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            await ajax.updateMedia({
-                ...m,
-                title: title.value,
-                description: desc.value,
-                altName: alt.value,
-                tags: tags.value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
-                watermarks: selectedWatermarks,
-            });
-            editClose();
-            onSaved?.();
+            setBtnSaving(saveBtn, true);
+            try {
+                await ajax.updateMedia({
+                    ...m,
+                    title: title.value,
+                    description: desc.value,
+                    altName: alt.value,
+                    tags: tags.value.split(',').map(t => t.trim().toLowerCase()).filter(Boolean),
+                    watermarks: selectedWatermarks,
+                });
+                editClose();
+                onSaved?.();
+            } catch (err) {
+                setBtnSaving(saveBtn, false, {idleIcon: 'check', idleText: lang.t('save')});
+                if (window.juleError) window.juleError('Speichern fehlgeschlagen: ' + (err.message || err));
+            }
         });
 
         // Bild-Vorschau unter den Einstellungen, volle Modal-Breite (mittlere Auflösungsstufe)

@@ -1,8 +1,8 @@
 {
   "pages": [
     {
-      "title": "Wurzel",
-      "slug": "root",
+      "title": "Julia Reyelt",
+      "slug": "julia-reyelt",
       "visible": true,
       "menuVisible": true,
       "password": null,
@@ -30,7 +30,7 @@
       "ogImage": "",
       "id": "root",
       "crDate": 1795168043162,
-      "chDate": 1795720916401
+      "chDate": 1795759500319
     },
     {
       "title": "Testseite",
@@ -55,11 +55,11 @@
       "ogImage": "",
       "id": "mwosueqn_0",
       "crDate": 1795168281119,
-      "chDate": 1795720916401
+      "chDate": 1795759500319
     },
     {
-      "title": "Weitere Seite",
-      "slug": "weitere-seite-2",
+      "title": "Schöne Seite",
+      "slug": "schoene-seite",
       "visible": true,
       "menuVisible": true,
       "password": null,
@@ -81,7 +81,7 @@
       "ogImage": "",
       "id": "mwov6otp_0",
       "crDate": 1795172213293,
-      "chDate": 1795720916401
+      "chDate": 1795759500319
     },
     {
       "title": "Seite drei",
@@ -106,7 +106,7 @@
       "ogImage": "",
       "id": "mwovp7sl_2",
       "crDate": 1795173077685,
-      "chDate": 1795720916401
+      "chDate": 1795759500319
     },
     {
       "title": "Neue Seite",
@@ -126,7 +126,7 @@
       "ogImage": "",
       "id": "mwto0wnm_4",
       "crDate": 1795462517074,
-      "chDate": 1795720916401
+      "chDate": 1795759500319
     },
     {
       "title": "Eine Galerie",
@@ -148,7 +148,7 @@
       "ogImage": "",
       "id": "mwvpc7hp_0",
       "crDate": 1795585656301,
-      "chDate": 1795720916401
+      "chDate": 1795759500319
     }
   ]
 }

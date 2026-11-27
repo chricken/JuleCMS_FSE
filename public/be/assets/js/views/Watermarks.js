@@ -12,7 +12,7 @@ import lang from '../lang.js';
 import {openModal} from '../modal.js';
 import {openFileSelect} from '../upload.js';
 import {iconButton, textButton} from '../icons.js';
-import {shortFilename, makeClearable, makeSwitch} from '../helpers.js';
+import {shortFilename, makeClearable, makeSwitch, setBtnSaving} from '../helpers.js';
 
 // ---------- Konstanten ----------
 const WM_POSITIONS = [
@@ -366,24 +366,30 @@ export const openWatermarksModal = async () => {
         const f = buildWmFields({parent: form, values: wm});
 
         const actions = dom.create({parent: editFooter, cssClassName: 'form-actions'});
-        textButton({
-            parent: actions, text: lang.t('save'), variant: 'primary', type: 'button',
+        const saveBtn = textButton({
+            parent: actions, icon: 'check', text: lang.t('save'), variant: 'primary', type: 'button',
             onClick: () => form.requestSubmit(),
         });
 
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
-            await ajax.updateWatermark({
-                ...wm,
-                title: f.title.value,
-                size: parseFloat(f.size.value) || 10,
-                opacity: parseFloat(f.opacity.value) || 80,
-                position: f.posSelect.value,
-                blendMode: f.blendSelect.value,
-                tiling: f.tilingInput.checked,
-            });
-            editClose();
-            await reload();
+            setBtnSaving(saveBtn, true);
+            try {
+                await ajax.updateWatermark({
+                    ...wm,
+                    title: f.title.value,
+                    size: parseFloat(f.size.value) || 10,
+                    opacity: parseFloat(f.opacity.value) || 80,
+                    position: f.posSelect.value,
+                    blendMode: f.blendSelect.value,
+                    tiling: f.tilingInput.checked,
+                });
+                editClose();
+                await reload();
+            } catch (err) {
+                setBtnSaving(saveBtn, false, {idleIcon: 'check', idleText: lang.t('save')});
+                if (window.juleError) window.juleError('Speichern fehlgeschlagen: ' + (err.message || err));
+            }
         });
 
         // Vorschau volle Breite

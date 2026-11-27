@@ -54,6 +54,9 @@ const lang = {
         structure: {de: 'Seitenstruktur', en: 'Page structure'},
         ssgRendering: {de: 'Seiten werden neu generiert…', en: 'Regenerating pages…'},
         ssgDone: {de: 'Alle Seiten aktuell', en: 'All pages up to date'},
+        renderImages: {de: 'Bilder: {done}/{total}', en: 'Images: {done}/{total}'},
+        renderPages: {de: 'Seiten: {done}/{total}', en: 'Pages: {done}/{total}'},
+        renderAllDone: {de: 'Neu rendern fertig: {images} Bilder, {pages} Seiten', en: 'Render complete: {images} images, {pages} pages'},
         newPage: {de: 'Neue Seite', en: 'New page'},
         renderAll: {de: 'Alle Seiten neu rendern', en: 'Render all pages'},
         showAdminLink: {de: 'Admin-Link anzeigen', en: 'Show admin link'},
@@ -151,7 +154,11 @@ const lang = {
         if (entry) return entry[lang.currentLanguage] || entry.de || key;
         return key;
     },
-    t: (key) => lang.getPhrase(key),
+    t: (key, vars) => {
+        let s = lang.getPhrase(key);
+        if (vars) for (const k in vars) s = s.replace('{' + k + '}', String(vars[k]));
+        return s;
+    },
 };
 
 export default lang;

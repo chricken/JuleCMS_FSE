@@ -10,7 +10,6 @@
     "mwtnxq8h_3",
     "mwtnki3d_15",
     "mwtnf5br_11",
-    "mwtnkw40_23",
     "mwtnkkq5_18"
   ],
   "tags": [],
@@ -23,41 +22,13 @@
   "layout": "",
   "id": "mwu86k2z_0",
   "crDate": 1795496373035,
-  "chDate": 1795672091575,
+  "chDate": 1795757387143,
   "cells": [
     {
       "imageIndex": 0,
       "col": 0,
       "row": 0,
       "colSpan": 2,
-      "rowSpan": 1
-    },
-    {
-      "imageIndex": 2,
-      "col": 0,
-      "row": 1,
-      "colSpan": 4,
-      "rowSpan": 1
-    },
-    {
-      "imageIndex": 3,
-      "col": 0,
-      "row": 2,
-      "colSpan": 1,
-      "rowSpan": 1
-    },
-    {
-      "imageIndex": 4,
-      "col": 1,
-      "row": 2,
-      "colSpan": 1,
-      "rowSpan": 1
-    },
-    {
-      "imageIndex": 5,
-      "col": 2,
-      "row": 2,
-      "colSpan": 1,
       "rowSpan": 1
     },
     {
@@ -68,11 +39,39 @@
       "rowSpan": 1
     },
     {
-      "imageIndex": 6,
-      "col": 3,
+      "imageIndex": null,
+      "col": 0,
+      "row": 1,
+      "colSpan": 1,
+      "rowSpan": 1
+    },
+    {
+      "imageIndex": 4,
+      "col": 1,
+      "row": 1,
+      "colSpan": 2,
+      "rowSpan": 1
+    },
+    {
+      "imageIndex": 5,
+      "col": 2,
       "row": 2,
       "colSpan": 1,
       "rowSpan": 1
+    },
+    {
+      "imageIndex": 3,
+      "col": 0,
+      "row": 2,
+      "colSpan": 2,
+      "rowSpan": 1
+    },
+    {
+      "imageIndex": 2,
+      "col": 3,
+      "row": 1,
+      "colSpan": 1,
+      "rowSpan": 2
     }
   ]
 }
