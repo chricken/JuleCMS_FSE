@@ -6,6 +6,12 @@
     <title>JuleCMS FSE</title>
     <link rel="stylesheet" href="/themes/default/assets/css/styles.css">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <script>
+        try {
+            var t = localStorage.getItem('juleTheme') || 'day';
+            document.documentElement.setAttribute('data-theme', t);
+        } catch(e) {}
+    </script>
 </head>
 <body>
 <!-- Wird vom Editor-JS gefüllt: Header, Nav, Main (Blöcke), Footer -->

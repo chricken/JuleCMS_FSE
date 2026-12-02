@@ -6,7 +6,8 @@
 import ajax from './ajax.js';
 import dom from './dom.js';
 import lang from './lang.js';
-import {renderEditorPage} from './blocks.js';
+import {renderEditorPage, primeMediaMeta, invalidateMediaMeta} from './blocks.js';
+import {initVideoPlayers, observeVideoPlayers} from '/assets/js/videoplayer.js';
 import {initToolbar} from './toolbar.js';
 import {initModal, openLoginModal} from './modal.js';
 
@@ -174,6 +175,11 @@ const boot = async () => {
 
     const {page, lang: pageLang} = resolveFromURL(structure);
     lang.currentLanguage = pageLang;
+
+    // Media-Metas laden (Video/Bild-Unterscheidung) + Video-Player bereit
+    primeMediaMeta();
+    initVideoPlayers();
+    observeVideoPlayers();
 
     if (!page) {
         document.body.innerHTML = '<h1>404</h1><p>Seite nicht gefunden: ' + location.pathname + '</p>';

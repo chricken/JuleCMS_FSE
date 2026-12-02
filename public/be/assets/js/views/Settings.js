@@ -7,6 +7,45 @@ import ajax from '../ajax.js';
 import lang from '../lang.js';
 import {openModal} from '../modal.js';
 import {makeClearable, makeSwitch} from '../helpers.js';
+import {openMediaPicker} from '../blocks.js';
+import {mediaThumb} from '../mediaThumb.js';
+
+// Ein Media-Pick-Feld: Thumb-Vorschau + "Auswählen"-Button + Entfernen.
+// Liefert {wrap, getID} zurück. mediaList = Media-Overview für Thumbs.
+const mediaPickField = (parent, label, currentID, mediaList) => {
+    const wrap = dom.create({parent, cssClassName: 'form-field settings-field media-pick-field'});
+    dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: label});
+    const row = dom.create({parent: wrap, cssClassName: 'media-pick-row'});
+    const thumbWrap = dom.create({parent: row, cssClassName: 'media-pick-thumb'});
+    let current = currentID || null;
+
+    const clearBtn = dom.create({
+        parent: row, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm btn-danger',
+        text: 'Entfernen',
+    });
+
+    const renderThumb = () => {
+        dom.clear(thumbWrap);
+        if (current) {
+            const m = mediaList.find(x => x.id === current);
+            if (m) mediaThumb({parent: thumbWrap, m, cls: 'media-pick-thumb-img', imgCls: 'media-pick-thumb-img'});
+        }
+        clearBtn.toggleAttribute('disabled', !current);
+    };
+    renderThumb();
+
+    dom.create({
+        parent: row, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm', text: 'Bild auswählen',
+        listeners: {click: () => openMediaPicker({
+            item: {images: []}, saver: () => {}, renderThumbs: () => {},
+            single: true,
+            onPickSingle: (id) => { current = id; renderThumb(); },
+        })},
+    });
+    clearBtn.addEventListener('click', () => { current = null; renderThumb(); });
+
+    return {wrap, getID: () => current};
+};
 
 export const openSettingsModal = async () => {
     const res = await ajax.loadSettings();
@@ -33,7 +72,9 @@ export const openSettingsModal = async () => {
         return {btn, panel};
     };
     const tGeneral = makeTab('general', 'tabGeneral');
+    const tGraphics = makeTab('graphics', 'tabGraphics');
     const tMail = makeTab('mail', 'tabMail');
+    const tNewsletter = makeTab('newsletter', 'tabNewsletterSettings');
     const tLLM = makeTab('llm', 'tabLLM');
     tGeneral.btn.classList.add('active');
     tGeneral.panel.classList.remove('hidden');
@@ -75,12 +116,77 @@ export const openSettingsModal = async () => {
         tagName: 'input', type: 'email', cssClassName: 'input', attr: {value: s.adminEmail || ''},
     }));
 
+    // ---------- Tab: Grafiken ----------
+    // Vier globale Bilder: Icon (Favicon), Hintergrund (mit Switch), Titel-Grafik (Header), Footer-Grafik.
+    // Alle optional – kein Theme muss sie verwenden.
+    const pGraphics = panels.graphics;
+    const mediaRes = await ajax.loadMedia();
+    const mediaList = Array.isArray(mediaRes.payload) ? mediaRes.payload : [];
+
+    const siteIconPick = mediaPickField(pGraphics, 'Seiten-Icon (Favicon + Logo)', s.siteIcon, mediaList);
+    const bgPick = mediaPickField(pGraphics, 'Hintergrundbild', s.backgroundImage, mediaList);
+    const bgWrap = dom.create({parent: pGraphics, cssClassName: 'form-field settings-field'});
+    const bgEnabled = makeSwitch(dom.create({
+        parent: bgWrap, tagName: 'input', type: 'checkbox', attr: s.backgroundImageEnabled ? {checked: 'checked'} : {},
+    }), 'Hintergrundbild als Seitenhintergrund verwenden');
+    const headerPick = mediaPickField(pGraphics, 'Titel-Grafik (Header)', s.headerImage, mediaList);
+    const footerPick = mediaPickField(pGraphics, 'Footer-Grafik', s.footerImage, mediaList);
+
     // ---------- Tab: E-Mail (SMTP) ----------
     const pMail = panels.mail;
     const smtpHost = field(pMail, 'SMTP Host', dom.create({tagName: 'input', cssClassName: 'input', attr: {value: s.smtpHost || ''}}));
     const smtpPort = field(pMail, 'SMTP Port', dom.create({tagName: 'input', type: 'number', cssClassName: 'input', attr: {value: String(s.smtpPort || 465)}}));
     const smtpUser = field(pMail, 'SMTP Benutzer', dom.create({tagName: 'input', cssClassName: 'input', attr: {value: s.smtpUser || ''}}));
     const smtpPass = field(pMail, 'SMTP Passwort', dom.create({tagName: 'input', type: 'password', cssClassName: 'input', attr: {placeholder: s.smtpPass === '***' ? '***' : ''}}));
+
+    // ---------- Test-Mail mit Analyse ----------
+    const testMailBtn = dom.create({
+        parent: pMail, tagName: 'button', type: 'button', cssClassName: 'btn btn-secondary',
+        text: '📧 ' + lang.t('sendTestMail'),
+        styles: {marginTop: '0.75rem'},
+    });
+    const testMailResult = dom.create({parent: pMail, cssClassName: 'test-mail-result hidden', styles: {marginTop: '0.75rem'}});
+    testMailBtn.addEventListener('click', async () => {
+        testMailBtn.disabled = true;
+        testMailResult.classList.remove('hidden');
+        testMailResult.innerHTML = '';
+        dom.create({parent: testMailResult, cssClassName: 'form-hint', text: lang.t('testMailSending')});
+        try {
+            const res = await ajax.sendTestMail();
+            dom.clear(testMailResult);
+            const p = res.payload || {};
+            // Ergebnis-Kopf
+            const head = dom.create({
+                parent: testMailResult, tagName: 'div',
+                cssClassName: 'test-mail-head ' + (res.status === 'success' ? 'is-ok' : 'is-fail'),
+                text: (res.status === 'success' ? '✓ ' + lang.t('testMailSent') : '✗ ' + lang.t('testMailFailed')) + (p.to ? ` → ${p.to}` : ''),
+            });
+            if (p.error) dom.create({parent: testMailResult, cssClassName: 'form-error', text: p.error});
+            // Analyse
+            if (p.analysis?.length) {
+                dom.create({parent: testMailResult, tagName: 'h4', cssClassName: 'test-mail-analysis-title', text: lang.t('testMailAnalysis')});
+                const list = dom.create({parent: testMailResult, cssClassName: 'test-mail-analysis'});
+                p.analysis.forEach(a => {
+                    const row = dom.create({parent: list, cssClassName: 'test-mail-check ' + (a.ok ? 'is-ok' : 'is-fail')});
+                    dom.create({parent: row, tagName: 'span', cssClassName: 'test-mail-check-icon', text: a.ok ? '✓' : '✗'});
+                    dom.create({parent: row, tagName: 'span', cssClassName: 'test-mail-check-name', text: a.name});
+                    if (a.detail) dom.create({parent: row, tagName: 'span', cssClassName: 'test-mail-check-detail', text: a.detail});
+                });
+            }
+        } catch (e) {
+            dom.clear(testMailResult);
+            dom.create({parent: testMailResult, cssClassName: 'form-error', text: String(e.message || e)});
+        } finally {
+            testMailBtn.disabled = false;
+        }
+    });
+
+    // ---------- Tab: Newsletter ----------
+    const pNewsletter = panels.newsletter;
+    const nlReplyTo = field(pNewsletter, lang.t('newsletterReplyTo'), dom.create({
+        tagName: 'input', type: 'email', cssClassName: 'input', attr: {value: s.newsletterReplyTo || '', placeholder: s.replyToEmail || s.adminEmail || ''},
+    }));
+    dom.create({parent: pNewsletter, cssClassName: 'form-hint', text: lang.t('newsletterReplyToHint')});
 
     // ---------- Tab: KI (LLM) ----------
     const pLLM = panels.llm;
@@ -103,10 +209,16 @@ export const openSettingsModal = async () => {
         await ajax.saveSetting('showAdminLink', showAdmin.checked);
         await ajax.saveSetting('ssgDebounceMs', parseInt(ssgDeb.value, 10) || 5000);
         await ajax.saveSetting('adminEmail', adminEmail.value);
+        await ajax.saveSetting('siteIcon', siteIconPick.getID());
+        await ajax.saveSetting('backgroundImage', bgPick.getID());
+        await ajax.saveSetting('backgroundImageEnabled', bgEnabled.checked);
+        await ajax.saveSetting('headerImage', headerPick.getID());
+        await ajax.saveSetting('footerImage', footerPick.getID());
         await ajax.saveSetting('smtpHost', smtpHost.value);
         await ajax.saveSetting('smtpPort', parseInt(smtpPort.value, 10) || 465);
         await ajax.saveSetting('smtpUser', smtpUser.value);
         if (smtpPass.value && smtpPass.value !== '***') await ajax.saveSetting('smtpPass', smtpPass.value);
+        await ajax.saveSetting('newsletterReplyTo', nlReplyTo.value.trim());
         await ajax.saveSetting('llm', {
             ...(s.llm || {}),
             provider: llmProvider.value,

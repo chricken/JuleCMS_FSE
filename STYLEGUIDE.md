@@ -4,8 +4,8 @@ Gilt für die gesamte Admin-/Editor-Oberfläche (`?edit=true`, alle Modals, Floa
 Block-Tools). **Nicht** für das öffentliche Frontend (SSG-Seiten) – das hat eigene Klassen
 (`.site-*`, `.block-*` ohne `-editor`).
 
-Alle BE-Styles leben in `themes/default/assets/css/styles.css` im Abschnitt
-**„Backend (Styleguide)"**. Klassen werden zentral dort gepflegt, nicht pro Komponente.
+Alle BE-Styles leben in `public/be/assets/css/be.css`. Klassen werden zentral dort gepflegt,
+nicht pro Komponente. Theme-/Frontend-Styles siehe `THEMES.md`.
 
 ---
 
@@ -34,8 +34,9 @@ Body `0.95rem`.
 
 ## 2. Icons
 
-- **Immer als SVG-Datei** in `themes/default/assets/img/icons/<name>.svg`
+- **Immer als SVG-Datei** in `public/be/assets/img/icons/<name>.svg`
   (24×24, `stroke="currentColor"`, `fill="none"` – Ausnahme: `drag.svg` uses fill).
+  Frontend-Icons (Theme-Switcher, Lightbox) liegen in `public/assets/img/icons/`.
 - Einbindung im JS **nie inline hartkodieren**, sondern über `assets/js/icons.js`:
   - `setIcon(el, 'edit')` – SVG inline in ein Element
   - `iconButton({parent, icon, title, variant, size, onClick})` – fertiger Icon-Button

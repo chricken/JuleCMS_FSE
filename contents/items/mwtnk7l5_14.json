@@ -16,10 +16,11 @@
   "tags": [],
   "children": [],
   "settings": {
-    "slideshow": false
+    "slideshow": false,
+    "columns": 5
   },
   "layout": "",
   "id": "mwtnk7l5_14",
   "crDate": 1795461738089,
-  "chDate": 1795758746121
+  "chDate": 1796195455149
 }

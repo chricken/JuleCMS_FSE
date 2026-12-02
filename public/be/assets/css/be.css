@@ -213,6 +213,18 @@ body {
     font-style: italic;
 }
 
+/* Newsletter-Formular-Vorschau im Editor */
+.newsletter-form-preview { opacity: 0.7; margin-top: 0.5rem; }
+.newsletter-form-preview input, .newsletter-form-preview button { cursor: default; }
+
+/* Link-Karte im Editor */
+.link-card-editor { display: flex; flex-direction: column; gap: 0.5rem; }
+.link-card-url-row { display: flex; align-items: center; gap: 0.4rem; }
+.link-card-url-icon { display: inline-flex; width: 1.1rem; height: 1.1rem; color: var(--color-muted); flex: 0 0 auto; }
+.link-card-url-icon svg { width: 100%; height: 100%; }
+.link-card-url-input { flex: 1; font-size: 0.85rem; }
+.link-card-media.media-area-block { margin: 0; }
+
 /* Medien im Editor */
 /* Medien-Bereich im Block: Thumbs oben, Buttons unten */
 .block-media-area { margin: 0.5rem 0; }
@@ -518,6 +530,17 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-saving .btn-icon svg { animation: btn-spin 0.9s linear infinite; }
 @keyframes btn-spin { to { transform: rotate(360deg); } }
 
+/* Video-Thumbnail im BE (erster Frame + Play-Badge) */
+.media-video-thumb { position: relative; display: block; width: 100%; height: 100%; background: #000; }
+.media-video-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.media-video-badge {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 2rem; height: 2rem; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.55); color: #fff;
+    display: flex; align-items: center; justify-content: center; pointer-events: none;
+}
+.media-video-badge svg { width: 1.1rem; height: 1.1rem; margin-left: 2px; }
+
 /* ---------- Icon-Buttons (Aktionen ohne Text) ---------- */
 .icon-btn, .btn-icon-only {
     display: inline-flex; align-items: center; justify-content: center;
@@ -781,6 +804,46 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .media-upload-form { display: flex; flex-direction: column; gap: 0.3rem; }
 
 /* ---------- Newsletter ---------- */
+/* ---------- Empfänger-Karten (Newsletter-Modal) ---------- */
+.recipient-add-title { margin: 0 0 0.5rem; font-size: 1rem; }
+.recipient-add-form { display: flex; gap: 0.5rem; align-items: flex-end; margin-bottom: 0.75rem; }
+.recipient-add-form .input { flex: 1; min-width: 0; }
+.recipient-controls { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; }
+.recipient-controls .recipient-search { flex: 1 1 180px; min-width: 0; }
+.recipient-controls select { width: auto; flex: 0 0 auto; }
+.recipient-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; }
+@media (max-width: 760px) { .recipient-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 520px) { .recipient-grid { grid-template-columns: 1fr; } }
+.recipient-card {
+    display: flex; flex-direction: column; gap: 0.25rem; padding: 0.75rem;
+    border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface);
+}
+.recipient-card.is-inactive { opacity: 0.65; }
+.rec-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rec-email { font-weight: 600; word-break: break-all; }
+.rec-message {
+    font-size: 0.85rem; white-space: pre-wrap; word-break: break-word;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rec-footer { margin-top: auto; padding-top: 0.5rem; display: flex; justify-content: space-between; align-items: center; }
+.recipient-empty { grid-column: 1 / -1; }
+
+/* ---------- Newsletter-Karten (Tab Kommende) ---------- */
+.nl-card { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); margin-bottom: 0.5rem; }
+.nl-card.is-active { border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+.nl-card-header { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.75rem; cursor: pointer; }
+.nl-title-input { flex: 1; min-width: 0; font-weight: 600; background: transparent; border-color: transparent; }
+.nl-title-input:hover { border-color: var(--color-border); }
+.nl-title-input:focus { background: var(--color-bg); border-color: var(--color-primary); }
+.nl-active-badge { flex: 0 0 auto; }
+/* Auf/Zu-Dreieck + Aktionen in der Newsletter-Karte immer sichtbar (kein Hover nötig) */
+.nl-card-header .row-actions { opacity: 1; }
+.nl-card-body { padding: 0.5rem 0.75rem 0.75rem; border-top: 1px solid var(--color-border); }
+.nl-blocks .block-editor { margin-bottom: 0.5rem; }
+/* Auf/Zu-Dreieck: geöffnet = nach unten, geschlossen = nach rechts gedreht */
+.nl-toggle svg { transition: transform 0.15s ease; }
+.nl-toggle.is-closed svg { transform: rotate(-90deg); }
+
 .newsletter-list { display: flex; flex-direction: column; gap: 0.5rem; }
 .newsletter-row {
     display: flex; align-items: center; gap: 1rem;
@@ -790,6 +853,63 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 }
 .newsletter-title { flex: 1; }
 .newsletter-status { color: green; }
+
+/* ---------- Newsletter: Versenden-Button + Versand-Modal ---------- */
+.nl-send-btn-wrap { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px dashed var(--color-border); display: flex; justify-content: flex-end; }
+.nl-send-section-title { margin: 1rem 0 0.5rem; font-size: 1rem; }
+.nl-smtp-hint { padding: 0.5rem 0.75rem; border-radius: var(--radius); background: var(--color-focus); border: 1px solid var(--color-saving); margin-bottom: 0.5rem; }
+.nl-mail-preview-wrap { position: relative; border: 1px solid var(--color-border); border-radius: var(--radius); overflow: hidden; background: #fff; }
+.nl-mail-preview { width: 100%; height: 320px; border: none; display: block; background: #fff; }
+.nl-mail-preview-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: var(--color-muted); }
+.nl-send-recipients { max-height: 240px; overflow-y: auto; margin-bottom: 0.5rem; }
+.nl-send-progress { margin-bottom: 1rem; }
+.nl-progress-bar {
+    height: 12px; border-radius: 6px; background: var(--color-surface);
+    border: 1px solid var(--color-border); overflow: hidden; position: relative;
+}
+.nl-progress-fill {
+    height: 100%; width: 0;
+    background: linear-gradient(90deg, #f97316, #fb923c, #f97316);
+    background-size: 200% 100%;
+    animation: nl-progress-shimmer 1.2s linear infinite;
+    transition: width 0.3s ease;
+}
+.nl-progress-fill.is-done {
+    background: linear-gradient(90deg, #f97316, #fb923c);
+    animation: none;
+}
+@keyframes nl-progress-shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+.nl-progress-text { margin-top: 0.35rem; font-size: 0.85rem; color: var(--color-muted); }
+.nl-send-stats { margin-top: 0.75rem; padding: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); }
+.nl-stats-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.badge-success { background: var(--color-success); color: #fff; }
+.badge-danger { background: var(--color-danger); color: #fff; }
+.nl-stats-detail { margin-top: 0.5rem; max-height: 180px; overflow-y: auto; font-size: 0.82rem; }
+.nl-stat-line { padding: 0.15rem 0; }
+.nl-stat-line.is-ok { color: var(--color-success); }
+.nl-stat-line.is-fail { color: var(--color-danger); }
+
+/* ---------- Newsletter: Archiv ---------- */
+.nl-archive-card { border: 1px solid var(--color-border); border-radius: var(--radius); margin-bottom: 0.5rem; background: var(--color-surface); }
+.nl-archive-card .newsletter-row { border: none; border-radius: 0; }
+.nl-stats-toggle { background: none; border: none; color: var(--color-primary); cursor: pointer; padding: 0.35rem 0.75rem; font-size: 0.85rem; }
+.nl-stats-toggle:hover { text-decoration: underline; }
+
+/* ---------- Test-Mail (Settings → E-Mail) ---------- */
+.test-mail-result { padding: 0.75rem; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); }
+.test-mail-head { font-weight: 600; margin-bottom: 0.4rem; }
+.test-mail-head.is-ok { color: var(--color-success); }
+.test-mail-head.is-fail { color: var(--color-danger); }
+.test-mail-analysis-title { margin: 0.6rem 0 0.3rem; font-size: 0.9rem; }
+.test-mail-analysis { display: flex; flex-direction: column; gap: 0.2rem; }
+.test-mail-check { display: flex; gap: 0.4rem; align-items: baseline; font-size: 0.85rem; }
+.test-mail-check.is-ok .test-mail-check-icon { color: var(--color-success); }
+.test-mail-check.is-fail .test-mail-check-icon { color: var(--color-danger); }
+.test-mail-check-name { font-weight: 500; }
+.test-mail-check-detail { color: var(--color-muted); font-size: 0.8rem; }
 
 /* ---------- Medien-Picker (breites Modal mit Multi-Select) ---------- */
 .modal-toolbar, .media-picker-toolbar {
@@ -1096,3 +1216,16 @@ body[data-thumb-bg="white"] .wm-upload-thumb { background: #fff !important; }
 
 /* ---------- Responsive (BE) ---------- */
     .floating-toolbar { bottom: 1rem; right: 1rem; }
+
+/* ---------- Settings: Media-Pick-Felder (Tab Grafiken) ---------- */
+.media-pick-field .media-pick-row {
+    display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;
+}
+.media-pick-thumb {
+    width: 64px; height: 64px; flex: 0 0 64px;
+    border: 1px solid var(--color-border); border-radius: var(--radius);
+    overflow: hidden; display: flex; align-items: center; justify-content: center;
+    background: var(--color-surface);
+}
+.media-pick-thumb:empty { display: none; }
+.media-pick-thumb-img { max-width: 100%; max-height: 100%; object-fit: cover; }

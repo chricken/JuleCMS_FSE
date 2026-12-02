@@ -1,14 +1,42 @@
 'use strict';
 
 // Frontend-Skript für statische Seiten (aus dem SSG-Cache oder Fallback).
-// Slideshow-Logik, Akkordeon-Toggle, Lightbox – alles lightweight ohne Editor.
+// Slideshow, Akkordeon, Lightbox, Theme-Switcher – alles lightweight ohne Editor.
 
 import {initLightbox} from '/assets/js/lightbox.js';
+import {initVideoPlayers, observeVideoPlayers} from '/assets/js/videoplayer.js';
+
+// ---------- Theme-Switcher ----------
+// Liest gespeichertes Theme aus localStorage, setzt data-theme auf <html>
+// und verdrahtet die Klicks auf die Theme-Buttons im Header.
+const THEMES = ['day', 'night', 'hicontrast'];
+const initThemeSwitcher = () => {
+    let current = 'day';
+    try { current = localStorage.getItem('juleTheme') || 'day'; } catch(e) {}
+    if (!THEMES.includes(current)) current = 'day';
+    document.documentElement.setAttribute('data-theme', current);
+
+    document.querySelectorAll('.theme-switcher button[data-theme]').forEach(btn => {
+        if (btn.dataset.theme === current) btn.classList.add('active');
+        btn.addEventListener('click', () => {
+            const t = btn.dataset.theme;
+            document.documentElement.setAttribute('data-theme', t);
+            try { localStorage.setItem('juleTheme', t); } catch(e) {}
+            document.querySelectorAll('.theme-switcher button[data-theme]').forEach(b => {
+                b.classList.toggle('active', b.dataset.theme === t);
+            });
+        });
+    });
+};
 
 const initSlideshows = () => {
     document.querySelectorAll('.block-slideshow').forEach(slideshow => {
         const slides = slideshow.querySelectorAll('.slide');
-        if (slides.length < 2) return;
+        if (slides.length < 2) {
+            slideshow.querySelector('.slide-prev')?.remove();
+            slideshow.querySelector('.slide-next')?.remove();
+            return;
+        }
         let current = 0;
         const show = (i) => {
             slides[current].classList.remove('active');
@@ -35,7 +63,6 @@ const initAccordions = () => {
     });
 };
 
-// Hamburger-Menü: Toggle + schließen beim Link-Klick
 const initNav = () => {
     document.querySelectorAll('.main-nav .nav-toggle').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -50,7 +77,6 @@ const initNav = () => {
 };
 
 const initAdminLink = () => {
-    // Admin-Link im Footer hängt ?edit=true an die aktuelle URL an
     document.querySelectorAll('a.admin-link[data-admin]').forEach(link => {
         link.addEventListener('click', (e) => {
             e.preventDefault();
@@ -61,8 +87,11 @@ const initAdminLink = () => {
     });
 };
 
+initThemeSwitcher();
 initSlideshows();
 initNav();
 initAccordions();
 initAdminLink();
 initLightbox();
+initVideoPlayers();
+observeVideoPlayers();

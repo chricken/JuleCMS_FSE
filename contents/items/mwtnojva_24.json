@@ -12,9 +12,12 @@
   ],
   "tags": [],
   "children": [],
-  "settings": {},
+  "settings": {
+    "columns": 1,
+    "slideshow": false
+  },
   "layout": "",
   "id": "mwtnojva_24",
   "crDate": 1795461940630,
-  "chDate": 1795674046899
+  "chDate": 1796195505742
 }

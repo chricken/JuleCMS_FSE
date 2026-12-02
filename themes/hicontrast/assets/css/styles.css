@@ -1,0 +1,8 @@
+/* HiContrast Theme – importiert Basis + alle Theme-Varianten (Umschaltung via data-theme) */
+@import url('/assets/css/base.css');
+@import url('/assets/css/theme-variants.css');
+
+/* HiContrast-spezifische Ergänzungen: alles hart kantig, maximale Sichtbarkeit */
+* { border-radius: var(--radius) !important; }
+.block-img { border: 2px solid var(--color-border); }
+.site-title a { font-weight: 700; }

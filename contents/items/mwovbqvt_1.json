@@ -1,15 +1,20 @@
 {
   "title": "Hier sind Bilder",
-  "type": "textImageLeft",
+  "type": "textImageRight",
   "content": "Wow, wie krass, das sind ja wirklich Bilder ",
   "links": [],
   "visible": true,
-  "images": [],
+  "images": [
+    "mwyml52r_0",
+    "mwymx1r4_2"
+  ],
   "tags": [],
   "children": [],
-  "settings": {},
+  "settings": {
+    "slideshow": false
+  },
   "layout": "",
   "id": "mwovbqvt_1",
   "crDate": 1795172449241,
-  "chDate": 1795186781793
+  "chDate": 1795763353795
 }

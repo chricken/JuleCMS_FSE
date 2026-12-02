@@ -1,4 +1,109 @@
 {
-  "newsletters": [],
-  "recipients": []
+  "newsletters": [
+    {
+      "id": "nl_mx4a7dsu",
+      "title": "Erster Newsletter",
+      "isActive": false,
+      "content": [
+        "mx4babgv_1",
+        "mx4bbg7a_2"
+      ],
+      "crDate": 1796104432544,
+      "chDate": 1796192428029,
+      "sentDate": 1796192428029,
+      "sentTo": [
+        "chrickenh@gmail.com",
+        "chricken@mailbox.org"
+      ],
+      "stats": {
+        "total": 2,
+        "sent": 2,
+        "failed": 0,
+        "sentAt": 1796192428029,
+        "results": [
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          },
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "nl_mx4a7lem",
+      "title": "Zweiter NL",
+      "isActive": false,
+      "content": [
+        "mx5oedbo_0"
+      ],
+      "crDate": 1796104442401,
+      "chDate": 1796192180936,
+      "sentDate": 1796192180936,
+      "sentTo": [
+        "chricken@mailbox.org"
+      ],
+      "stats": {
+        "total": 1,
+        "sent": 1,
+        "failed": 0,
+        "sentAt": 1796192180936,
+        "results": [
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "nl_mx5s3oto",
+      "title": "Neuer Newsletter",
+      "isActive": false,
+      "content": [
+        "mx5s3v63_1",
+        "mx5s41hc_3"
+      ],
+      "crDate": 1796194959487,
+      "chDate": 1796195021800,
+      "sentDate": 1796195021800,
+      "sentTo": [
+        "chrickenh@gmail.com",
+        "chricken@mailbox.org"
+      ],
+      "stats": {
+        "total": 2,
+        "sent": 2,
+        "failed": 0,
+        "sentAt": 1796195021800,
+        "results": [
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          },
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          }
+        ]
+      }
+    }
+  ],
+  "recipients": [
+    {
+      "email": "chrickenh@gmail.com",
+      "name": "",
+      "active": true,
+      "crDate": 1796103692236,
+      "chDate": 1796104323311
+    },
+    {
+      "email": "chricken@mailbox.org",
+      "name": "",
+      "active": true,
+      "crDate": 1796103703622
+    }
+  ]
 }

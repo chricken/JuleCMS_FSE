@@ -11,6 +11,18 @@ import {setIcon, iconButton, textButton} from './icons.js';
 import {openModal} from './modal.js';
 import {shortFilename, makeClearable, makeSwitch} from './helpers.js';
 import {GALLERY_TEMPLATES, GALLERY_TEMPLATE_NAMES, getTemplate, buildCells, mergeCells, splitCell, normalizeCells} from './gallery.js';
+import {mediaThumb} from './mediaThumb.js';
+import {openFileSelect, openUploadModal} from './upload.js';
+
+// ---------- Media-Meta-Cache (für Video/Bild-Unterscheidung bei Thumbs) ----------
+const mediaMetaCache = new Map();
+export const primeMediaMeta = async () => {
+    try {
+        const res = await ajax.loadMedia();
+        (res.payload || []).forEach(m => mediaMetaCache.set(m.id, m));
+    } catch {}
+};
+export const invalidateMediaMeta = () => { mediaMetaCache.clear(); primeMediaMeta(); };
 
 // ---------- Debounced Save mit Status-Rahmen ----------
 // rot = editing, gelb = saving, weg = saved
@@ -90,7 +102,7 @@ const createBlockToolbar = ({blockEl, item, onRemove, onDuplicate, onDragStart, 
 };
 
 // ---------- Block-Einstellungen-Modal (id, type, crDate, chDate, visible, Titel editierbar, Typ änderbar) ----------
-const openBlockSettings = async ({item, blockEl, onSaved}) => {
+export const openBlockSettings = async ({item, blockEl, onSaved}) => {
     const fmtDate = (ts) => ts ? new Date(Number(ts)).toLocaleString(lang.currentLanguage === 'en' ? 'en-GB' : 'de-DE') : '—';
 
     // Block umrahmen während das Modal offen ist
@@ -142,14 +154,30 @@ const openBlockSettings = async ({item, blockEl, onSaved}) => {
     const visWrap = dom.create({parent: form, cssClassName: 'form-field'});
     const visCheck = makeSwitch(dom.create({parent: visWrap, tagName: 'input', type: 'checkbox', attr: item.visible !== false ? {checked: 'checked'} : {}}), lang.t('visible'));
 
-    // ---------- Slideshow-Switch (nur bei textImage* mit Bildern) ----------
+    // ---------- Slideshow-Switch (bei textImage* und linkCard) ----------
     const TEXT_IMAGE_TYPES = ['textImageLeft', 'textImageRight', 'textImageBottom'];
-    const isTextImage = () => TEXT_IMAGE_TYPES.includes(selectedType);
-    const ssWrap = dom.create({parent: form, cssClassName: 'form-field slideshow-settings' + (isTextImage() ? '' : ' hidden')});
+    const SLIDESHOW_TYPES = [...TEXT_IMAGE_TYPES, 'linkCard'];
+    const hasSlideshow = () => SLIDESHOW_TYPES.includes(selectedType);
+    const ssWrap = dom.create({parent: form, cssClassName: 'form-field slideshow-settings' + (hasSlideshow() ? '' : ' hidden')});
+    // textImage* default: an — linkCard default: aus
+    const ssDefault = TEXT_IMAGE_TYPES.includes(item.type) ? item.settings?.slideshow !== false : item.settings?.slideshow === true;
     const ssCheck = makeSwitch(
-        dom.create({parent: ssWrap, tagName: 'input', type: 'checkbox', attr: item.settings?.slideshow !== false ? {checked: 'checked'} : {}}),
+        dom.create({parent: ssWrap, tagName: 'input', type: 'checkbox', attr: ssDefault ? {checked: 'checked'} : {}}),
         lang.t('enableSlideshow'),
     );
+
+    // ---------- Spalten-Eingabe (bei textImage* immer sichtbar – Mail hat keine Slideshow,
+    // dort greift immer die Spaltenanzahl; default: left/right 2, bottom 3) ----------
+    const tiDefaultCols = selectedType === 'textImageBottom' ? 3 : 2;
+    const colsTiWrap = dom.create({parent: form, cssClassName: 'form-field textimage-cols-settings' + (TEXT_IMAGE_TYPES.includes(selectedType) ? '' : ' hidden')});
+    dom.create({parent: colsTiWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('imageColumns')});
+    const colsTiIn = dom.create({
+        parent: colsTiWrap, tagName: 'input', type: 'number', cssClassName: 'input input-sm',
+        attr: {min: '1', max: '6', step: '1', value: String(item.settings?.columns || tiDefaultCols)},
+    });
+    colsTiIn.addEventListener('input', () => {
+        item.settings.columns = Math.max(1, Math.min(6, parseInt(colsTiIn.value, 10) || tiDefaultCols));
+    });
 
     // ---------- Galerie-spezifische Einstellungen (nur bei Typ gallery) ----------
     const galWrap = dom.create({parent: form, cssClassName: 'form-field gallery-settings' + (selectedType === 'gallery' ? '' : ' hidden')});
@@ -214,7 +242,8 @@ const openBlockSettings = async ({item, blockEl, onSaved}) => {
     // Galerie-/Slideshow-Sektion ein-/ausblenden wenn Typ gewechselt wird
     const syncGalSection = () => {
         galWrap.classList.toggle('hidden', selectedType !== 'gallery');
-        ssWrap.classList.toggle('hidden', !isTextImage());
+        ssWrap.classList.toggle('hidden', !hasSlideshow());
+        colsTiWrap.classList.toggle('hidden', !hasSlideshow() || ssCheck.checked);
     };
     // bestehende Typ-Buttons erweitern: nach Klick syncGalSection aufrufen
     typeGrid.querySelectorAll('.block-picker-item').forEach(b => {
@@ -222,6 +251,20 @@ const openBlockSettings = async ({item, blockEl, onSaved}) => {
     });
 
     const formActions = dom.create({parent: footer, cssClassName: 'form-actions'});
+    // Block (Kopie) in den aktiven Newsletter übertragen
+    textButton({
+        parent: formActions, icon: 'newsletter', text: lang.t('toActiveNewsletter'),
+        onClick: async () => {
+            const res = await ajax.copyItemToActiveNewsletter(item.id);
+            if (res.status === 'success') {
+                alert(lang.t('copiedToNewsletter'));
+                close();
+                onSaved?.(false);
+            } else {
+                alert(res.msg || lang.t('noActiveNewsletter'));
+            }
+        },
+    });
     dom.create({
         parent: formActions, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary', text: lang.t('save'),
         listeners: {click: () => form.requestSubmit()},
@@ -232,8 +275,12 @@ const openBlockSettings = async ({item, blockEl, onSaved}) => {
         item.title = titleIn.value;
         item.type = selectedType;
         item.visible = visCheck.checked;
-        if (isTextImage()) {
+        if (hasSlideshow()) {
             item.settings.slideshow = ssCheck.checked;
+            // Spaltenanzahl bei textImage* immer speichern (auch bei Slideshow – für die Mail ohne Slideshow)
+            if (TEXT_IMAGE_TYPES.includes(selectedType)) {
+                item.settings.columns = Math.max(1, Math.min(6, parseInt(colsTiIn.value, 10) || (selectedType === 'textImageBottom' ? 3 : 2)));
+            }
         }
         if (selectedType === 'gallery') {
             item.settings.columns = Math.max(1, Math.min(8, parseInt(colsIn.value, 10) || 3));
@@ -271,7 +318,7 @@ const createInserter = ({onInsert, parent}) => {
 
 // ---------- Block-Typ-Auswahl (Popup an der Mausposition, SVG-Icons mit Tooltip) ----------
 export const openBlockPicker = ({x, y, onSelect}) => {
-    const types = window.jule?.blockTypes?.types || ['text', 'heading', 'gallery', 'slideshow', 'columns', 'accordion', 'divider'];
+    const types = window.jule?.blockTypes?.types || ['text', 'heading', 'gallery', 'columns', 'accordion', 'divider'];
     const defs = window.jule?.blockTypes?.definitions || {};
 
     // Nahe am rechten/unteren Rand: in den Viewport clampen
@@ -322,7 +369,8 @@ export const openBlockPicker = ({x, y, onSelect}) => {
 };
 
 // ---------- Einzelner Block rendern (Editor) ----------
-export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent}) => {
+// overrides (z. B. Newsletter-Modal): onRemove, onDuplicate, onDragStart, onSettings, onDrop(dragID, targetIndex)
+export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent, overrides = {}}) => {
     const container = dom.create({
         parent,
         cssClassName: `block-editor block-type-${item.type || 'text'}`,
@@ -331,35 +379,35 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
 
     const saver = makeSaver(container, () => item);
 
-    const onRemove = async () => {
+    const onRemove = overrides.onRemove || (async () => {
         if (!confirm(`${lang.t('removeBlock')}?`)) return;
         await ajax.removeItem(item.id);
         container.remove();
         onChanged?.();
-    };
-    const onDuplicate = async () => {
+    });
+    const onDuplicate = overrides.onDuplicate || (async () => {
         const copy = await ajax.duplicateItem(item.id);
         if (copy.payload) {
             // Nach diesem Block einfügen
             const newEl = renderBlock({
-                item: copy.payload, lang: blockLang, pageID, parentItemID, index: index + 1, onChanged,
+                item: copy.payload, lang: blockLang, pageID, parentItemID, index: index + 1, onChanged, overrides,
             });
             container.after(newEl);
             onChanged?.();
         }
-    };
-    const onDragStart = (e) => {
+    });
+    const onDragStart = overrides.onDragStart || ((e) => {
         e.dataTransfer.setData('text/block-id', item.id);
         e.dataTransfer.effectAllowed = 'move';
         container.classList.add('dragging');
-    };
+    });
 
     createBlockToolbar({
         blockEl: container, item, onRemove, onDuplicate, onDragStart,
-        onSettings: () => openBlockSettings({
+        onSettings: overrides.onSettings || (() => openBlockSettings({
             item, blockEl: container,
             onSaved: (typeChanged) => { if (typeChanged) location.reload(); else onChanged?.(); },
-        }),
+        })),
     });
 
     // Block-Inhalt je nach Typ
@@ -395,7 +443,8 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
         // DOM sofort verschieben (responsiv), dann serverseitig speichern
         if (after) parentEl.insertBefore(dragEl, container.nextSibling);
         else parentEl.insertBefore(dragEl, container);
-        await ajax.moveItem({
+        if (overrides.onDrop) await overrides.onDrop(dragID, targetIndex);
+        else await ajax.moveItem({
             itemID: dragID,
             targetPageID: pageID,
             targetIndex,
@@ -423,9 +472,29 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             h.addEventListener('input', () => { item.content = h.textContent; item.title = h.innerText; saver(); });
             break;
         }
-        case 'text':
-        case 'contactForm':
-        case 'newsletter': {
+        case 'contactForm': {
+            if (item.title) {
+                const t = dom.create({
+                    parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
+                    content: renderMD(item.title || ""), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
+                });
+                t.addEventListener('input', () => { item.title = t.innerText; saver(); });
+            }
+            const c = dom.create({
+                parent: content, cssClassName: 'block-text-editable content-md',
+                content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-field': 'content', 'data-placeholder': lang.t('placeholderText')},
+            });
+            c.addEventListener('input', () => { item.content = c.innerText; saver(); });
+            // Formular-Vorschau (nicht funktional im Editor)
+            const formPrev = dom.create({parent: content, cssClassName: 'contact-form contact-form-preview', attr: {contenteditable: 'false'}});
+            dom.create({parent: formPrev, tagName: 'input', type: 'text', attr: {placeholder: lang.t('contactNamePh'), disabled: 'disabled'}});
+            dom.create({parent: formPrev, tagName: 'input', type: 'email', attr: {placeholder: lang.t('contactMailPh'), disabled: 'disabled'}});
+            dom.create({parent: formPrev, tagName: 'p', cssClassName: 'form-error', attr: {'data-error-for': 'email'}});
+            dom.create({parent: formPrev, tagName: 'textarea', attr: {placeholder: lang.t('contactMessagePh'), disabled: 'disabled', rows: '4'}});
+            dom.create({parent: formPrev, tagName: 'button', type: 'button', text: lang.t('contactSend'), attr: {disabled: 'disabled'}});
+            break;
+        }
+        case 'text': {
             if (item.title) {
                 const t = dom.create({
                     parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
@@ -445,7 +514,8 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             break;
         }
         case 'image': // Legacy-Alias: als Galerie mit einem Bild rendern
-        case 'slideshow': {
+        case 'slideshow': // Fallback für bestehende Items (Block-Typ entfernt)
+        {
             const title = dom.create({
                 parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
                 content: renderMD(item.title || lang.t('title')), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
@@ -476,6 +546,28 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             t.addEventListener('input', () => { item.title = t.innerText; saver(); });
             const c = dom.create({parent: textWrap, cssClassName: 'block-text-editable content-md', content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderText')}});
             c.addEventListener('input', () => { item.content = c.innerText; saver(); });
+            break;
+        }
+        case 'linkCard': {
+            const wrap = dom.create({parent: content, cssClassName: 'link-card-editor'});
+            // Link-URL-Feld
+            const urlWrap = dom.create({parent: wrap, cssClassName: 'link-card-url-row'});
+            const urlIcon = dom.create({parent: urlWrap, cssClassName: 'link-card-url-icon', attr: {'aria-hidden': 'true'}});
+            setIcon(urlIcon, 'linkCard');
+            const urlIn = makeClearable(dom.create({
+                parent: urlWrap, tagName: 'input', type: 'text', cssClassName: 'input link-card-url-input',
+                attr: {value: item.linkUrl || '', placeholder: lang.t('placeholderLinkUrl'), 'data-field': 'linkUrl'},
+            }));
+            urlIn.addEventListener('input', () => { item.linkUrl = urlIn.value; saver(); });
+            // Medien-Bereich
+            const mediaArea = dom.create({parent: wrap, cssClassName: 'link-card-media'});
+            setupMediaArea(mediaArea, item, saver);
+            // Titel
+            const t = dom.create({
+                parent: wrap, tagName: 'h3', cssClassName: 'block-title-editable',
+                content: renderMD(item.title || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')},
+            });
+            t.addEventListener('input', () => { item.title = t.innerText; saver(); });
             break;
         }
         case 'columns': {
@@ -551,10 +643,8 @@ const setupMediaArea = (mediaArea, item, saver) => {
                 parent: thumbsRow, cssClassName: 'block-thumb-wrap card-thumb-wrap overlay-host',
                 attr: {draggable: 'true', 'data-media-id': id, 'data-index': idx},
             });
-            const img = dom.create({
-                parent: wrap, tagName: 'img', cssClassName: 'block-thumb',
-                src: `/api/getImg/media/${id}_350.png`, attr: {alt: '', draggable: 'false'},
-            });
+            const meta = mediaMetaCache.get(id);
+            mediaThumb({parent: wrap, m: meta || {id, filename: `${id}_350.png`, resized: [{filename: `${id}_350.png`}]}, cls: 'block-thumb', imgCls: 'block-thumb'});
             // Entfernen-Icon oben rechts im Bild (Styleguide: .overlay-actions + icon-btn-overlay)
             const thumbActions = dom.create({parent: wrap, cssClassName: 'overlay-actions', attr: {contenteditable: 'false'}});
             iconButton({
@@ -620,6 +710,7 @@ const setupMediaArea = (mediaArea, item, saver) => {
             openUploadModal({
                 files,
                 onDone: (ids) => {
+                    invalidateMediaMeta();   // neue Medien (auch Videos) im Meta-Cache
                     item.images = item.images || [];
                     item.images.push(...ids);
                     saver();
@@ -685,9 +776,10 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
                 attr: {'data-image-index': isEmpty ? '' : cell.imageIndex, 'data-cell-index': cellIndex, draggable: mediaID ? 'true' : 'false'},
             });
             if (mediaID) {
-                dom.create({
-                    parent: cellEl, tagName: 'img', cssClassName: 'gallery-cell-img',
-                    src: `/api/getImg/media/${mediaID}_350.png`, attr: {alt: '', draggable: 'false'},
+                const meta = mediaMetaCache.get(mediaID);
+                mediaThumb({
+                    parent: cellEl, m: meta || {id: mediaID, filename: `${mediaID}_350.png`, resized: [{filename: `${mediaID}_350.png`}]},
+                    imgCls: 'gallery-cell-img',
                 });
             } else {
                 dom.create({parent: cellEl, cssClassName: 'gallery-cell-empty', text: '+'});
@@ -922,7 +1014,7 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
 };
 
 // ---------- Medien-Picker (Multi-Select mit Ctrl/Shift, Suche, Filter) ----------
-const openMediaPicker = ({item, saver, renderThumbs, single = false, onPickSingle = null, append = false}) => {
+export const openMediaPicker = ({item, saver, renderThumbs, single = false, onPickSingle = null, append = false}) => {
     ajax.loadMedia().then(res => {
         if (res.status !== 'success' || !Array.isArray(res.payload)) {
             const {body, footer, close} = openModal({title: lang.t('selectMedia')});
@@ -933,7 +1025,7 @@ const openMediaPicker = ({item, saver, renderThumbs, single = false, onPickSingl
             });
             return;
         }
-        const media = res.payload;
+        let media = res.payload;
         const existingIDs = single ? [] : (item.images || []);
 
         // State
@@ -948,8 +1040,32 @@ const openMediaPicker = ({item, saver, renderThumbs, single = false, onPickSingl
         // Alle vorhandenen Tags sammeln
         const allTags = [...new Set(media.flatMap(m => m.tags || []))].sort();
 
-        // ---------- Toolbar: Suche + Filter ----------
+        // ---------- Toolbar: Upload + Suche + Filter ----------
         const toolbar = dom.create({parent: body, cssClassName: 'media-picker-toolbar'});
+
+        // Upload-Button: öffnet das bekannte Upload-Modal (Cards mit Bilddaten),
+        // lädt danach die Medienliste neu und wählt Hochgeladenes direkt aus
+        textButton({
+            parent: toolbar, icon: 'upload', text: lang.t('upload'), variant: 'primary',
+            onClick: async () => {
+                const files = await openFileSelect({accept: 'image/*,video/*', multiple: true});
+                if (!files.length) return;
+                openUploadModal({
+                    files,
+                    onDone: async (newIDs) => {
+                        // Medienliste neu laden
+                        const res2 = await ajax.loadMedia();
+                        if (res2.status === 'success' && Array.isArray(res2.payload)) {
+                            media = res2.payload;
+                        }
+                        // Hochgeladene Bilder vorauswählen – Picker-Modal bleibt offen
+                        newIDs.forEach(id => selectedIDs.add(id));
+                        countLabel.textContent = `${selectedIDs.size} ${lang.t('selectedCount')}`;
+                        renderGrid();
+                    },
+                });
+            },
+        });
 
         const searchIn = dom.create({
             parent: toolbar, tagName: 'input', type: 'search', cssClassName: 'input media-picker-search',
@@ -996,23 +1112,26 @@ const openMediaPicker = ({item, saver, renderThumbs, single = false, onPickSingl
             dom.clear(grid);
             let visibleCount = 0;
             media.forEach(m => {
-                const thumbFile = m.resized?.slice(-1)[0]?.filename || m.filename;
                 const card = dom.create({
                     parent: grid, tagName: 'button', type: 'button',
                     cssClassName: 'media-picker-thumb' + (selectedIDs.has(m.id) ? ' selected' : ''),
                     attr: {'data-media-id': m.id, title: m.title || m.filename},
                 });
-                const img = dom.create({
-                    parent: card, tagName: 'img',
-                    src: `/api/getImg/media/${thumbFile}`, attr: {alt: m.title || ''},
-                });
-                // Proportionen ermitteln und als data-Attribut speichern
-                img.addEventListener('load', () => {
-                    const cat = ratioCategory(img.naturalWidth, img.naturalHeight);
-                    card.dataset.ratio = cat;
-                    // Neu filtern falls Ratio-Filter aktiv
-                    if (ratioFilter && cat !== ratioFilter) card.classList.add('hidden');
-                });
+                const thumb = mediaThumb({parent: card, m});
+                // Proportionen ermitteln und als data-Attribut speichern (nur Bilder)
+                if (thumb.tagName === 'IMG') {
+                    thumb.addEventListener('load', () => {
+                        const cat = ratioCategory(thumb.naturalWidth, thumb.naturalHeight);
+                        card.dataset.ratio = cat;
+                        if (ratioFilter && cat !== ratioFilter) card.classList.add('hidden');
+                    });
+                } else {
+                    // Video: Proportionen aus dem Video-Element nach Metadaten
+                    const v = thumb.querySelector('video');
+                    v?.addEventListener('loadedmetadata', () => {
+                        card.dataset.ratio = ratioCategory(v.videoWidth, v.videoHeight);
+                    });
+                }
                 dom.create({parent: card, tagName: 'span', cssClassName: 'media-picker-label', text: m.title || shortFilename(m.filename || m.id)});
                 if (selectedIDs.has(m.id)) {
                     dom.create({parent: card, cssClassName: 'media-picker-check', content: ''});

@@ -150,6 +150,23 @@ export const initToolbar = ({page, structure, lang: pageLang}) => {
     });
     setIcon(renderBtn, 'refresh');
 
+    // Zur Hauptseite (Editor-Modus, gleiche Sprache)
+    const homeBtn = dom.create({
+        parent: toolbar,
+        tagName: 'button',
+        type: 'button',
+        cssClassName: 'toolbar-btn toolbar-home',
+        attr: {title: lang.t('gotoHome')},
+        listeners: {
+            click: (e) => {
+                e.preventDefault();
+                const base = pageLang === 'de' ? '/' : `/${pageLang}/`;
+                location.href = `${base}?edit=true`;
+            },
+        },
+    });
+    setIcon(homeBtn, 'home');
+
     // Frontend in neuem Fenster (ohne ?edit=true)
     const feBtn = dom.create({
         parent: toolbar,

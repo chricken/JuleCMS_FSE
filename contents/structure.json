@@ -31,7 +31,7 @@
       "ogImage": "",
       "id": "root",
       "crDate": 1795168043162,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     },
     {
       "title": "Testseite",
@@ -40,10 +40,10 @@
       "menuVisible": true,
       "password": null,
       "content": [
-        "mwosueve_1",
-        "mwu9gvcv_0",
+        "mx3mcp4h_0",
         "mwovbqvt_1",
-        "mwot0bpu_0"
+        "mwymvy9s_0",
+        "mx3nb6v1_3"
       ],
       "children": [],
       "description": "",
@@ -56,7 +56,7 @@
       "ogImage": "",
       "id": "mwosueqn_0",
       "crDate": 1795168281119,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     },
     {
       "title": "Schöne Seite",
@@ -67,6 +67,8 @@
       "content": [
         "mwtnk7l5_14",
         "mwtncvrw_0",
+        "mx3n95pw_2",
+        "mx3n7098_0",
         "mwtnojva_24",
         "mwtngi1x_12",
         "mwtngpk2_13"
@@ -82,11 +84,11 @@
       "ogImage": "",
       "id": "mwov6otp_0",
       "crDate": 1795172213293,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     },
     {
-      "title": "Seite drei",
-      "slug": "seite-drei",
+      "title": "Newsletter",
+      "slug": "newsletter",
       "visible": true,
       "menuVisible": true,
       "password": null,
@@ -107,7 +109,7 @@
       "ogImage": "",
       "id": "mwovp7sl_2",
       "crDate": 1795173077685,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     },
     {
       "title": "Neue Seite",
@@ -115,7 +117,9 @@
       "visible": true,
       "menuVisible": true,
       "password": null,
-      "content": [],
+      "content": [
+        "mx5sgbvj_4"
+      ],
       "children": [],
       "description": "",
       "previewImage": "",
@@ -127,7 +131,7 @@
       "ogImage": "",
       "id": "mwto0wnm_4",
       "crDate": 1795462517074,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     },
     {
       "title": "Eine Galerie",
@@ -149,7 +153,7 @@
       "ogImage": "",
       "id": "mwvpc7hp_0",
       "crDate": 1795585656301,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     },
     {
       "title": "404",
@@ -174,7 +178,7 @@
       "is404": true,
       "id": "page404",
       "crDate": 1795760399166,
-      "chDate": 1795760929068
+      "chDate": 1796195549216
     }
   ]
 }

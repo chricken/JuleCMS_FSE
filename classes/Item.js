@@ -11,6 +11,7 @@ class Item {
         title = '',
         type = 'text',
         content = '',
+        linkUrl = '',          // linkCard: Ziel-URL (intern /slug oder extern https://…)
         images = [],
         links = [],
         tags = [],
@@ -22,7 +23,7 @@ class Item {
         chDate = null,
     } = {}) {
         Object.assign(this, {
-            title, type, content, links, visible,
+            title, type, content, linkUrl, links, visible,
             images, tags, children, settings, layout,
         });
         this.id = id || helpers.createID();

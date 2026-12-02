@@ -14,6 +14,7 @@ import {openModal} from '../modal.js';
 import {openFileSelect, openUploadModal, WatermarkPicker} from '../upload.js';
 import {iconButton, textButton} from '../icons.js';
 import {shortFilename, makeClearable, setBtnSaving} from '../helpers.js';
+import {mediaThumb, videoPlayerEl} from '../mediaThumb.js';
 
 // ---------- Proportionen ----------
 const gcd = (a, b) => (b === 0 ? a : gcd(b, a % b));
@@ -306,19 +307,24 @@ export const openMediaModal = async () => {
 
             // Thumb + Overlay (Styleguide: .card-thumb-wrap.overlay-host + .overlay-drag/.overlay-actions)
             const thumbWrap = dom.create({parent: card, cssClassName: 'card-thumb-wrap media-thumb-wrap overlay-host'});
-            const isVideo = m.type === 'video';
-            if (isVideo) {
-                dom.create({parent: thumbWrap, cssClassName: 'media-thumb media-video-icon', text: '🎬'});
-            } else {
-                const thumb = m.resized?.slice(-1)[0]?.filename || m.filename;
-                const img = dom.create({
-                    parent: thumbWrap, tagName: 'img', cssClassName: 'media-thumb',
-                    src: `/api/getImg/media/${thumb}`, attr: {alt: m.altName || m.title || ''},
+            const thumbEl = mediaThumb({parent: thumbWrap, m, imgCls: 'media-thumb'});
+            if (thumbEl.tagName === 'IMG') {
+                thumbEl.addEventListener('load', () => {
+                    if (!ratio.w && thumbEl.naturalWidth) {
+                        ratio.w = thumbEl.naturalWidth;
+                        ratio.h = thumbEl.naturalHeight;
+                        ratio.cat = ratioCategory(ratio.w, ratio.h);
+                        ratio.label = ratioLabel(ratio.w, ratio.h);
+                        const badge = card.querySelector('.badge-primary');
+                        if (badge) badge.textContent = ratio.label;
+                        applyFilters();
+                    }
                 });
-                img.addEventListener('load', () => {
-                    if (!ratio.w && img.naturalWidth) {
-                        ratio.w = img.naturalWidth;
-                        ratio.h = img.naturalHeight;
+            } else {
+                const v = thumbEl.querySelector('video');
+                v?.addEventListener('loadedmetadata', () => {
+                    if (!ratio.w && v.videoWidth) {
+                        ratio.w = v.videoWidth; ratio.h = v.videoHeight;
                         ratio.cat = ratioCategory(ratio.w, ratio.h);
                         ratio.label = ratioLabel(ratio.w, ratio.h);
                         const badge = card.querySelector('.badge-primary');
@@ -351,7 +357,7 @@ export const openMediaModal = async () => {
             const meta = dom.create({parent: card, cssClassName: 'card-meta media-meta'});
             dom.create({parent: meta, tagName: 'span', cssClassName: 'card-title media-title', text: m.title || shortFilename(m.filename || m.id), attr: {title: m.title || m.filename || m.id}});
             const badges = dom.create({parent: meta, cssClassName: 'media-badges'});
-            if (isVideo) {
+            if (m.type === 'video') {
                 dom.create({parent: badges, cssClassName: 'badge', text: lang.t('video')});
             } else if (ratio.label) {
                 dom.create({parent: badges, cssClassName: 'badge badge-primary', text: ratio.label});
@@ -451,13 +457,17 @@ export const openMediaModal = async () => {
             }
         });
 
-        // Bild-Vorschau unter den Einstellungen, volle Modal-Breite (mittlere Auflösungsstufe)
-        const resized = m.resized || [];
-        const thumbFile = resized.find(r => r.width <= 1600)?.filename || resized[0]?.filename || m.filename;
-        dom.create({
-            parent: editBody, tagName: 'img', cssClassName: 'media-edit-preview',
-            src: `/api/getImg/media/${thumbFile}`, attr: {alt: m.altName || m.title || ''},
-        });
+        // Vorschau unter den Einstellungen: Video → Player, Bild → mittlere Auflösungsstufe
+        if (m.type === 'video') {
+            videoPlayerEl({parent: editBody, m, cls: 'media-edit-preview'});
+        } else {
+            const resized = m.resized || [];
+            const thumbFile = resized.find(r => r.width <= 1600)?.filename || resized[0]?.filename || m.filename;
+            dom.create({
+                parent: editBody, tagName: 'img', cssClassName: 'media-edit-preview',
+                src: `/api/getImg/media/${thumbFile}`, attr: {alt: m.altName || m.title || ''},
+            });
+        }
     };
 
     await reload();

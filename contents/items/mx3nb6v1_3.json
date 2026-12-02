@@ -1,7 +1,8 @@
 {
-  "title": "Titel",
+  "title": "",
   "type": "heading",
-  "content": "Titel",
+  "content": "",
+  "linkUrl": "",
   "links": [],
   "visible": true,
   "images": [],
@@ -9,7 +10,7 @@
   "children": [],
   "settings": {},
   "layout": "",
-  "id": "mwu9gvcv_0",
-  "crDate": 1795498533823,
-  "chDate": 1795498559061
+  "id": "mx3nb6v1_3",
+  "crDate": 1796065979005,
+  "chDate": 1796065979005
 }

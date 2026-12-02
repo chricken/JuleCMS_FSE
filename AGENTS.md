@@ -12,7 +12,7 @@ Vanilla JS/CSS, kein Framework, kein Build. Node.js + Express 5 (ES Modules).
 - Alles Vanilla JS + Vanilla CSS, ES Modules (`"type": "module"`), kein React/Vue/Build-Tool.
 - Kommunikation ausschließlich über **HTTPS** (auto-generiertes self-signed Zertifikat in `certs/`, später ersetzt). HTTP leitet per 301 auf HTTPS um.
 - Datenspeicherung: **reine JSON-Dateien** unter `contents/`, beim Serverstart in RAM geladen. Keine Datenbank.
-- Design-Konventionen für die Editor-Oberfläche siehe `STYLEGUIDE.md`.
+- Design-Konventionen für die Editor-Oberfläche siehe `STYLEGUIDE.md`; Theme-Regeln siehe `THEMES.md`.
 
 ---
 
@@ -43,6 +43,7 @@ Browser ──HTTPS──▶ server.js
 | `settings.js` | Wrapper um `settings.json` (Getter/Setter) |
 | `certs.js` | Auto-generiert self-signed TLS-Zertifikat via node-forge |
 | `llm.js` | 5 LLM-Provider (Mistral, OpenAI, Langdock, Claude, Gemini) für Übersetzung + Rechtschreibung |
+| `newsletterMail.js` | Newsletter-Versand: Theme-Templates rendern, spam-konforme HTML-Mails (List-Unsubscribe, multipart/alternative), SMTP via nodemailer mit .eml-Fallback, asynchroner Job mit Fortschritt, Archivierung mit Statistik |
 | `helpers.js` | `createID()`, `debounce()`, `slugify()` |
 
 ### Klassen (`classes/`)
@@ -64,19 +65,46 @@ Theme-unabhängiger Editor, wird bei `?edit=true` geladen:
 | `views/Media.js` | Medien-Modal (Upload, bearbeiten, DnD-Sortierung) |
 | `views/Watermarks.js` | Wasserzeichen-Modal |
 | `views/Newsletter.js` | Newsletter-Modal |
-| `views/Settings.js` | Settings-Modal |
+| `views/Settings.js` | Settings-Modal – Tabs: Allgemein, **Grafiken**, E-Mail, KI (LLM) |
 | `views/PageSettings.js` | Seiten-Einstellungen-Modal |
 | `gallery.js` | Galerie-Zellen-Editor |
 | `dom.js`, `helpers.js`, `icons.js`, `lang.js`, `upload.js` | Hilfs-Module |
 
-Icons liegen als einzelne SVG-Dateien in `public/be/assets/img/icons/`.
+- Icons liegen als einzelne SVG-Dateien in `public/be/assets/img/icons/` (Editor) bzw. `public/assets/img/icons/` (Frontend: sun, moon, contrast, chevron-left, chevron-right)
 
-### Theme (`themes/default/`)
+### Globale Grafiken (Settings → Tab „Grafiken")
 
-Schlank gehalten – der Editor liegt theme-unabhängig in `public/be/`:
-- `index.html` – Shell, lädt dynamisch Editor oder Frontend-JS
-- `assets/css/styles.css` – Theme-Styles + Backend-Styles (zentral, siehe STYLEGUIDE.md)
-- `assets/js/frontend.js` – Slideshow, Akkordeon, Hamburger-Menü, Admin-Link (für statische Seiten)
+Vier optionale Bilder in `settings.json`, wählbar im Settings-Modal per Media-Picker (Thumb + Auswählen/Entfernen). Kein Theme muss sie verwenden; alle werden serverseitig in `render.js` ins HTML eingebaut:
+
+| Setting | Verwendung |
+|---|---|
+| `siteIcon` | **automatisch als Favicon** (`<link rel="icon" href="/api/getImg/media/<id>_160.png">`), Fallback `/favicon.png` |
+| `backgroundImage` + `backgroundImageEnabled` (Switch) | `<body class="has-custom-bg" style="--site-bg-image:url(..._1600.png)">` – überschreibt Theme-`--color-bg` via `base.css` (mit 0.82-Overlay für Lesbarkeit) |
+| `headerImage` | `<img class="site-header-img">` im Header vor dem Seitentitel |
+| `footerImage` | `<img class="site-footer-img">` im Footer |
+
+Speichern über `POST /api/saveSettings` (Key/Value) triggert `ssg.markDirty('__all__')` für diese Keys (`router.js`). Header/Footer-Bilder tragen `data-media-id` → Lightbox greift.
+
+### Theme (`themes/`)
+
+Mehrere Themes, serverseitig wählbar (`settings.json` → `theme`). **Verbindliche Regeln für alle Themes siehe `THEMES.md`** (Ordnerstruktur, base.css/theme-variants.css, Farb-Tokens, Theme-Switcher, Checkliste für neue Themes).
+
+Jedes Theme ist ein eigener Ordner – Pflicht: `index.html` + `assets/css/styles.css` + `assets/js/frontend.js`, optional z. B. `assets/fonts/` für eigene Schriften.
+
+| Theme | Beschreibung |
+|---|---|
+| `day` | Hell, default – aktiv per `settings.json` |
+| `night` | Dunkelmodus |
+| `hicontrast` | Maximaler Kontrast (schwarz/weiß/gelb), barrierefrei |
+| `default` | Legacy-Fallback |
+
+**Theme-Umschaltung (Besucher):** Im Header rechts, im selben `.header-controls`-Container **unter** dem Sprachumschalter, 3 SVG-Icon-Buttons (`sun`/`moon`/`contrast` in `public/assets/img/icons/`). Clientseitig via `localStorage('juleTheme')` + `<html data-theme="...">`, kein Reload. Alle Farb-Tokens liegen in `public/assets/css/theme-variants.css` als `[data-theme="..."]`-Selektoren; die Struktur in `public/assets/css/base.css` (per `@import` aus jedem Theme geladen). Inline-Script im `<head>` setzt `data-theme` vor dem CSS-Paint (kein Flash).
+
+- `index.html` – Shell, lädt dynamisch Editor oder Frontend-JS, Theme-Preload-Script
+- `assets/css/styles.css` – `@import base.css + theme-variants.css` + theme-spezifische Ergänzungen
+- `assets/js/frontend.js` – Slideshow, Akkordeon, Hamburger, Admin-Link, **Theme-Switcher**, Lightbox, Video-Player
+
+**Lightbox** (`public/assets/js/lightbox.js`): Klick auf `img[data-media-id]` → Großansicht mit `_full.png`. **Prev/Next-Pfeile** (zyklisch durch alle Bilder der Seite, Pfeiltasten + ESC). Caption zeigt **Titel + Beschreibung** aus Media-Meta (Fallback: Dateiname). Theme-kompatibel via CSS-Variablen (`--color-lightbox-bg`).
 
 ---
 
@@ -96,7 +124,7 @@ Schlank gehalten – der Editor liegt theme-unabhängig in `public/be/`:
 
 ---
 
-## 4. Block-System (13 Typen)
+## 4. Block-System (12 Typen)
 
 Zentrale Definition in `lib/blocks.js` (Lookup-Table, wird serverseitig und clientseitig verwendet):
 
@@ -106,12 +134,11 @@ Zentrale Definition in `lib/blocks.js` (Lookup-Table, wird serverseitig und clie
 | `heading` | nein | title, content (level H1–H6) |
 | `image` / `gallery` | nein | title, images, template, columns, rowHeight, cells, tags |
 | `textImageLeft/Right/Bottom` | nein | title, content, images, links, tags |
-| `slideshow` | nein | title, images, autoplay, interval |
+| `slideshow` | – | **entfernt** (bestehende Items rendern als Fallback weiter; bei textImage* mit mehreren Medien läuft weiterhin eine eingebettete Slideshow) |
 | `divider` | nein | title, style |
 | **`columns`** | **ja** | title, children (2–4 Spalten) |
 | **`accordion`** | **ja** | title, children (aufklappbare Einträge) |
-| `contactForm` | nein | title, content |
-| `newsletter` | nein | title, content |
+| `contactForm` | nein | title, content + Formular: E-Mail (Pflicht, live clientseitig validiert mit Fehler-`<p class="form-error">`), Name + Nachricht (optional); Submit → `POST /api/contact` trägt E-Mail in die Empfängerliste ein (Duplikat-Check in `addRecipient`), Nachricht als `.eml` in `contents/mails/`; Client-JS: `public/assets/js/contactForm.js` (wird von `render.js` nur auf Seiten mit contactForm eingebunden) |
 | `fileDownload` | nein | title, content, file |
 
 ### Editor-Verhalten pro Block
@@ -190,7 +217,7 @@ Bekannte Legacy-Pain-Points (bewusst adressiert): zwei getrennte Code-Welten (Ba
 ## 9. Code-Konventionen
 
 - **Vanilla JS/CSS**, ES Modules, kein Framework, keine Build-Tools
-- Editor-UI siehe `STYLEGUIDE.md` (Design-Tokens, Icon-System via `icons.js`, Button-Klassen, Formular-Klassen, Modal-Struktur)
+- Editor-UI siehe `STYLEGUIDE.md` (Design-Tokens, Icon-System via `icons.js`, Button-Klassen, Formular-Klassen, Modal-Struktur); Frontend-Themes siehe `THEMES.md`
 - Icons immer als SVG-Datei in `public/be/assets/img/icons/`, nie inline hartkodiert
 - Zentrale Lookup-Tables statt if/else-Ketten (siehe `lib/blocks.js`)
 - `dom.create({tagName, parent, content, cssClassName, attr, listeners, styles})` für DOM-Erzeugung im Editor
@@ -200,15 +227,35 @@ Bekannte Legacy-Pain-Points (bewusst adressiert): zwei getrennte Code-Welten (Ba
 
 ---
 
-## 10. Wasserzeichen & Bilder
+## 10. Videos
+
+- Upload akzeptiert `image/*,video/*`; Videos werden als Original gespeichert (`type: 'video'`), **keine** Resize-Stufen, **kein** Wasserzeichen, kein `_full`
+- Serverseitig rendert `renderMedia()` in `lib/render.js` je nach Medientyp: Bild → `<img>`, Video → `.video-player` (pausiert startend via `preload="metadata"`, große zentrierte Play-Taste, Leiste mit Play/Pause, Progress, Zeit, Lautstärke). Gilt für alle Medien-Blöcke (textImage*, gallery)
+- Player-JS: `public/assets/js/videoplayer.js` (`initVideoPlayers` + `observeVideoPlayers` per MutationObserver) – wird in `frontend.js` und im Editor (`editor.js`) geladen
+- Lightbox zeigt Videos mit `<video controls>`
+- Editor: `public/be/assets/js/mediaThumb.js` (`mediaThumb` = Video-Frame als Thumb + Play-Badge, `videoPlayerEl` = voller Player im Edit-Modal). Media-Meta-Cache in `blocks.js` (`primeMediaMeta`/`invalidateMediaMeta` nach Upload). Video-Thumbs in Block-Thumbs, Galerie-Editor, Medien-Picker und Media-Übersicht
+
+## 11. Wasserzeichen & Bilder
 
 - Beim Upload (`saveMedia`) wird das Original **ohne** WM gespeichert (`<id>.<ext>`, Archiv), dazu `<id>_full.png` (max. Auflösung, mit WM – für die Lightbox) und alle Resize-Stufen `<id>_<w>.png` **mit** gebranntem Wasserzeichen
 - Position (`top-left`/`top-right`/`bottom-left`/`bottom-right`/`center`), Größe (% der Bildbreite), Opacity, BlendMode (`normal`/`multiply`/`screen`/`overlay`/`darken`/`lighten` → Jimp `srcOver`/`multiply`/...) und Tiling serverseitig via Jimp `composite()` in `lib/manageContents.js` (`applyWatermark`)
 - Bei Wasserzeichen-Änderung (`updateMedia`) werden `_full.png` + alle Resize-Stufen neu aus dem Original gebrannt (`rebuildWatermarkedImages`)
 - Mehrere Wasserzeichen pro Bild möglich (`watermarks: [id, ...]`), werden nacheinander angewendet
-- **Lightbox**: Klick auf `img[data-media-id]` im Frontend öffnet Großansicht mit `<id>_full.png` (Fallback: größtes resized). Modul: `public/assets/js/lightbox.js`, CSS in Theme-`styles.css` (`.lightbox-overlay`), Init in `frontend.js`
+- **Lightbox**: Klick auf `img[data-media-id]` im Frontend öffnet Großansicht mit `<id>_full.png` (Fallback: größtes resized). **Mit Prev/Next-Pfeilen** (zyklisch durch alle `img[data-media-id]` der Seite, auch per Pfeiltasten), Caption mit Titel + Beschreibung (Fallback: Dateiname). Modul: `public/assets/js/lightbox.js`, CSS in `public/assets/css/base.css` (`.lightbox-overlay`, theme-kompatibel via `--color-lightbox-bg`), Init in `frontend.js`
 
-## 11. Bekannte Einschränkungen / TODO
+## 12. Newsletter-Versand
+
+Vollständiger Versand-Flow im Newsletter-Modal (Toolbar → Newsletter):
+
+- **"Versenden"-Button** in jeder aufgeklappten Newsletter-Karte (Tab „Kommende") → öffnet Versand-Modal
+- **Versand-Modal** zeigt: HTML-Vorschau der Mail (iframe mit `srcdoc`, gerendert vom Server mit Beispiel-Empfänger für den Abbestell-Link), sortier-/filterbare Empfängerliste (Suche, 6 Sortierungen, Switch pro Empfänger zum De-/Aktivieren für diesen Versand), "Jetzt absenden"-Button
+- **Fortschrittsbalken** während des Versands (Polling `/api/newsletterSendStatus` alle 500ms), danach **Statistik** (✓ erfolgreich / ✗ fehlgeschlagen pro E-Mail, Datum)
+- **Spam-konform**: `From` mit Name+E-Mail, `Reply-To`, `List-Unsubscribe` + `List-Unsubscribe-Post: One-Click` (RFC 8058), `Precedence: bulk`, multipart/alternative (HTML + Plaintext), Preheader, Abbestell-Link im Footer (`/api/unsubscribe?email=...`)
+- **Theme-Templates**: `contents/newsletters/templates/<theme>.html` – werden beim Serverstart und Theme-Wechsel automatisch für alle Themes angelegt (Platzhalter: `{{title}}`, `{{content}}`, `{{baseURL}}`, `{{unsubscribeURL}}`, `{{senderName}}`, `{{year}}`, `{{preheader}}`, `{{headerImageHTML}}`, `{{footerImageHTML}}`). Inline-CSS mit Theme-Farben (Mail-Clients laden kein externes CSS). Bearbeitbar über `GET/POST /api/newsletterTemplate/:theme` bzw. `/api/saveNewsletterTemplate`
+- **Versand**: `POST /api/sendNewsletter` startet asynchronen Job (`lib/newsletterMail.js`), pro Empfänger individuelle Mail mit persönlichem Abbestell-Link. SMTP via nodemailer (Settings → E-Mail); ohne SMTP → `.eml`-Fallback in `contents/mails/`
+- **Archivierung**: nach Versand landet der Newsletter im Tab „Archiv" (sentDate + stats gesetzt), HTML-Snapshot in `contents/newsletters/archive/<id>_<ts>.html`. Button **„Zu Kommende kopieren"** (`POST /api/copyNewsletterToUpcoming`) dupliziert den Newsletter inkl. aller Blöcke (neue IDs) zurück in „Kommende"
+
+## 13. Bekannte Einschränkungen / TODO
 
 - Newsletter-Versand (nodemailer) – Endpunkte teilweise Stubs
 - Drag & Drop im Editor – API vorhanden, UI-Handler rudimentär
