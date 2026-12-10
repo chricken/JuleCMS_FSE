@@ -1,0 +1,27 @@
+{
+  "title": "Galerie",
+  "type": "gallery",
+  "content": "",
+  "linkUrl": "",
+  "links": [],
+  "visible": true,
+  "images": [
+    "mwtnkkq5_18",
+    "mwtnkouj_19",
+    "mwtnxq8h_3",
+    "mwtnki3d_15",
+    "mwtnf5br_11",
+    "mwtnkkq5_18"
+  ],
+  "tags": [],
+  "children": [],
+  "settings": {
+    "columns": 4,
+    "rowHeight": 250,
+    "template": "bigFirst"
+  },
+  "layout": "",
+  "id": "mxh3jmg9_1",
+  "crDate": 1795496373035,
+  "chDate": 1795757387143
+}

@@ -89,6 +89,37 @@
           }
         ]
       }
+    },
+    {
+      "id": "nl_mxh3jbks",
+      "title": "Dritter",
+      "isActive": false,
+      "content": [
+        "mxh3jmg9_1"
+      ],
+      "crDate": 1796879292511,
+      "chDate": 1796879350073,
+      "sentDate": 1796879350073,
+      "sentTo": [
+        "chrickenh@gmail.com",
+        "chricken@mailbox.org"
+      ],
+      "stats": {
+        "total": 2,
+        "sent": 2,
+        "failed": 0,
+        "sentAt": 1796879350073,
+        "results": [
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          },
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          }
+        ]
+      }
     }
   ],
   "recipients": [
