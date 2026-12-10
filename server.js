@@ -17,9 +17,24 @@ import auth from './lib/auth.js';
 import apiRouter from './lib/router.js';
 
 const server = express();
+server.disable('x-powered-by');
 
-// JSON-Body für API
-server.use('/api', express.json({limit: '50mb'}));
+// Security-Header für alle Antworten
+server.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    // script-src 'unsafe-inline' nötig wegen Theme-Inline-Script (Theme-Preload im <head>);
+    // XSS-Vektoren (Upload, javascript:-Links) sind separat gehärtet.
+    res.setHeader('Content-Security-Policy',
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; " +
+        "img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; " +
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'");
+    next();
+});
+
+// JSON-Body für API – klein halten (DoS-Schutz; Uploads laufen über formidable/multipart)
+server.use('/api', express.json({limit: '2mb'}));
 
 // Statische Assets aus public/ (be/admin.html, assets, favicon etc.)
 // public/cache wird NICHT direkt statisch serviert – der Server entscheidet selbst
@@ -123,7 +138,9 @@ const startServers = async () => {
     const redirector = express();
     const redirectHandler = (req, res) => {
         const host = (req.headers.host || 'localhost').split(':')[0];
-        res.redirect(301, `https://${host}:${httpsPort}${req.originalUrl}`);
+        // Port nur anhängen, wenn nicht Standard-443 (Let's Encrypt hinter Reverse Proxy)
+        const portSuffix = httpsPort === 443 ? '' : `:${httpsPort}`;
+        res.redirect(301, `https://${host}${portSuffix}${req.originalUrl}`);
     };
     redirector.get('/', redirectHandler);
     redirector.get('/*splat', redirectHandler);
