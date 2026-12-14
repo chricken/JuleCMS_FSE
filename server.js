@@ -18,6 +18,8 @@ import apiRouter from './lib/router.js';
 
 const server = express();
 server.disable('x-powered-by');
+// Hinter Reverse Proxy (nginx/certbot) → req.ip aus X-Forwarded-For, sonst Rate-Limit pro Proxy-IP
+if (settings.get('trustProxy')) server.set('trust proxy', true);
 
 // Security-Header für alle Antworten
 server.use((req, res, next) => {
@@ -35,6 +37,8 @@ server.use((req, res, next) => {
 
 // JSON-Body für API – klein halten (DoS-Schutz; Uploads laufen über formidable/multipart)
 server.use('/api', express.json({limit: '2mb'}));
+// urlencoded für Formular-POSTs ohne JS (z. B. Newsletter-Float → /api/subscribe → 303 auf /subscribe)
+server.use('/api', express.urlencoded({extended: true, limit: '2mb'}));
 
 // Statische Assets aus public/ (be/admin.html, assets, favicon etc.)
 // public/cache wird NICHT direkt statisch serviert – der Server entscheidet selbst
@@ -43,13 +47,13 @@ server.use(express.static('public', {
     setHeaders: (res, filePath) => {
         const p = String(filePath).replace(/\\/g, '/');
         // Theme-Assets und Editor-Assets immer revalidieren
-        if (p.includes('/themes/') || p.includes('/assets/')) res.setHeader('Cache-Control', 'no-cache');
+        if (p.includes('/layouts/') || p.includes('/assets/')) res.setHeader('Cache-Control', 'no-cache');
     }
 }));
 
-// Theme-Dateien dynamisch aus themes/ servieren (kein Kopieren nötig)
-// /themes/default/assets/css/styles.css → ./themes/default/assets/css/styles.css
-server.use('/themes', express.static('themes', {
+// Layout-Dateien dynamisch aus layouts/ servieren (kein Kopieren nötig)
+// /layouts/classic/assets/css/styles.css → ./layouts/classic/assets/css/styles.css
+server.use('/layouts', express.static('layouts', {
     setHeaders: (res, filePath) => {
         res.setHeader('Cache-Control', 'no-cache');
     }
@@ -69,16 +73,16 @@ const resolvePage = async (req, res, next) => {
         return next();
     }
 
-    // Edit-Modus: Live-Editor (HTML-Shell aus dem aktiven Theme)
+    // Edit-Modus: Live-Editor (HTML-Shell aus dem aktiven Layout – Backend nutzt dasselbe Layout)
     if (isEdit) {
-        const theme = settings.get('theme') || 'default';
-        const editorHtml = `./themes/${theme}/index.html`;
+        const layout = settings.get('layout') || 'classic';
+        const editorHtml = `./layouts/${layout}/index.html`;
         try {
             await fs.access(editorHtml);
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             return res.sendFile(editorHtml, {root: '.'});
         } catch {
-            return res.status(500).send('Theme index.html nicht gefunden');
+            return res.status(500).send('Layout index.html nicht gefunden');
         }
     }
 
@@ -112,11 +116,11 @@ const resolvePage = async (req, res, next) => {
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
             return res.sendFile(nf404, {root: '.'});
         } catch {
-            // 404.html fehlt auch → Fallback: Theme-Shell (Editor/erste Installation)
+            // 404.html fehlt auch → Fallback: Layout-Shell (Editor/erste Installation)
             res.status(404);
-            const theme = settings.get('theme') || 'default';
+            const layout = settings.get('layout') || 'classic';
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            return res.sendFile(`./themes/${theme}/index.html`, {root: '.'});
+            return res.sendFile(`./layouts/${layout}/index.html`, {root: '.'});
         }
     }
 };

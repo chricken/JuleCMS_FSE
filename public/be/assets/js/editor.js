@@ -146,12 +146,12 @@ const init = async () => {
         authResult = await ajax.checkAuth();
     } catch (e) {
         console.error('checkAuth fehlgeschlagen:', e);
-        authResult = {authenticated: false, passwordSet: true};
+        authResult = {authenticated: false, adminEmailSet: true};
     }
     if (!authResult.authenticated) {
-        // Nicht eingeloggt → Login-Modal anzeigen, bei Erfolg Editor laden
+        // Nicht eingeloggt → Login-Modal (Magic-Link) anzeigen, bei Erfolg Editor laden
         openLoginModal({
-            passwordSet: authResult.passwordSet !== false,
+            adminEmailSet: authResult.adminEmailSet !== false,
             onSuccess: () => boot(),
         });
         return;

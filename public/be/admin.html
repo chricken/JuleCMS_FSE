@@ -52,9 +52,8 @@
 <h1>JuleCMS Admin</h1>
 
 <div class="card" id="loginCard">
-    <label for="pw">Passwort</label>
-    <input type="password" id="pw" autocomplete="current-password">
-    <button id="loginBtn">Anmelden</button>
+    <p style="font-size:0.9rem;color:#555;">Login per E-Mail: Ein Klick schickt einen einmaligen Login-Link an die hinterlegte Admin-Mailadresse.</p>
+    <button id="loginBtn">Loginlink senden</button>
     <div class="msg" id="loginMsg"></div>
 </div>
 
@@ -67,7 +66,7 @@
         <option value="false">Nein</option>
     </select>
 
-    <label for="theme">Aktives Theme</label>
+    <label for="theme">Aktives Layout</label>
     <select id="theme"></select>
 
     <button id="saveBtn">Speichern</button>
@@ -96,30 +95,32 @@
                 $('loginCard').classList.add('hidden');
                 $('adminCard').classList.remove('hidden');
                 await loadSettings();
+            } else if (data.adminEmailSet === false) {
+                $('loginBtn').classList.add('hidden');
+                msg($('loginMsg'), 'Es ist keine Admin-E-Mail-Adresse hinterlegt. Bitte in den Einstellungen (settings.json bzw. Settings → Allgemein, „Admin E-Mail“) eine E-Mail-Adresse eintragen.', false);
             }
         } catch {}
     };
 
     $('loginBtn').addEventListener('click', async () => {
         msg($('loginMsg'), '', true);
+        $('loginBtn').disabled = true;
         try {
-            const res = await fetch('/api/login', {
+            const res = await fetch('/api/requestLoginLink', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({password: $('pw').value}),
+                body: JSON.stringify({}),
             });
             const data = await res.json();
-            if (data.authenticated && data.token) {
-                localStorage.setItem(TOKEN_KEY, data.token);
-                msg($('loginMsg'), 'Erfolgreich angemeldet', true);
-                $('loginCard').classList.add('hidden');
-                $('adminCard').classList.remove('hidden');
-                await loadSettings();
+            if (data.status === 'success') {
+                msg($('loginMsg'), data.msg || 'Login-Link wurde versendet – bitte Mail prüfen.', true);
             } else {
-                msg($('loginMsg'), data.msg || 'Falsches Passwort', false);
+                msg($('loginMsg'), data.msg || 'Fehler', false);
             }
         } catch (e) {
             msg($('loginMsg'), String(e), false);
+        } finally {
+            $('loginBtn').disabled = false;
         }
     });
 
@@ -129,14 +130,15 @@
         const s = data.payload || {};
         $('showAdminLink').value = s.showAdminLink !== false ? 'true' : 'false';
 
-        const themesRes = await fetch('/api/themes', {headers: authHeaders()});
+        const themesRes = await fetch('/api/layouts', {headers: authHeaders()});
         const themesData = await themesRes.json();
         const sel = $('theme');
         sel.innerHTML = '';
-        (themesData.payload || []).forEach(t => {
+        (themesData.payload || []).forEach(l => {
+            const t = l.name || l;
             const opt = document.createElement('option');
             opt.value = t;
-            opt.textContent = t + (t === themesData.active ? ' (aktiv)' : '');
+            opt.textContent = (l.title || t) + (t === themesData.active ? ' (aktiv)' : '');
             if (t === themesData.active) opt.selected = true;
             sel.appendChild(opt);
         });
@@ -150,11 +152,11 @@
                 headers: {...authHeaders(), 'Content-Type': 'application/json'},
                 body: JSON.stringify({key: 'showAdminLink', value: $('showAdminLink').value === 'true'}),
             });
-            const themeChanged = $('theme').value;
-            await fetch('/api/selectTheme', {
+            const layoutChanged = $('theme').value;
+            await fetch('/api/selectLayout', {
                 method: 'POST',
                 headers: {...authHeaders(), 'Content-Type': 'application/json'},
-                body: JSON.stringify({theme: themeChanged}),
+                body: JSON.stringify({layout: layoutChanged}),
             });
             msg($('saveMsg'), 'Gespeichert', true);
         } catch (e) {

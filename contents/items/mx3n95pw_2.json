@@ -1,6 +1,6 @@
 {
   "title": "",
-  "type": "columns",
+  "type": "accordion",
   "content": "",
   "linkUrl": "",
   "links": [],
@@ -12,5 +12,5 @@
   "layout": "",
   "id": "mx3n95pw_2",
   "crDate": 1796065884212,
-  "chDate": 1796065884212
+  "chDate": 1797231341538
 }

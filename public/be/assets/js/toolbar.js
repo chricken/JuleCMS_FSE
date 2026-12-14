@@ -12,10 +12,18 @@ import {setIcon} from './icons.js';
 const TOOLS = [
     {id: 'pageSettings', icon: 'pageSettings', label: 'pageSettings', module: './views/PageSettings.js', export: 'openPageSettingsModal'},
     {id: 'structure', icon: 'structure', label: 'structure', module: './views/Structure.js', export: 'openStructureModal'},
+    {id: 'systemPages', icon: 'systemPages', label: 'systemPages', module: './views/SystemPages.js', export: 'openSystemPagesModal'},
+    {id: 'settings', icon: 'settings', label: 'settings', module: './views/Settings.js', export: 'openSettingsModal'},
     {id: 'media', icon: 'media', label: 'media', module: './views/Media.js', export: 'openMediaModal'},
     {id: 'watermarks', icon: 'watermark', label: 'watermarks', module: './views/Watermarks.js', export: 'openWatermarksModal'},
     {id: 'newsletters', icon: 'newsletter', label: 'newsletters', module: './views/Newsletter.js', export: 'openNewsletterModal'},
-    {id: 'settings', icon: 'settings', label: 'settings', module: './views/Settings.js', export: 'openSettingsModal'},
+];
+
+// Feste Reihenfolge der Toolbar-Buttons (Drag-Handle bleibt ganz vorne, ist kein Tool-Button)
+const ORDER = [
+    'pageSettings', 'structure', 'systemPages', 'home',
+    'settings', 'media', 'watermarks', 'newsletters',
+    'render', 'frontend', 'logout',
 ];
 
 export const initToolbar = ({page, structure, lang: pageLang}) => {
@@ -78,136 +86,147 @@ export const initToolbar = ({page, structure, lang: pageLang}) => {
         document.addEventListener('mouseup', onUp);
     });
 
+    // ---------- Button-Builder ----------
+    const builders = {};
+
+    // Tool-Buttons (Views per Lazy Loading)
     TOOLS.forEach(tool => {
-        const btn = dom.create({
+        builders[tool.id] = () => {
+            const btn = dom.create({
+                parent: toolbar,
+                tagName: 'button',
+                type: 'button',
+                cssClassName: `toolbar-btn toolbar-${tool.id}`,
+                attr: {title: lang.t(tool.label), 'data-tool': tool.id},
+                listeners: {
+                    click: async (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        try {
+                            // Lazy Loading: View-Modul erst beim Klick laden
+                            const mod = await import(tool.module);
+                            const openFn = mod[tool.export];
+                            if (openFn) openFn({page, structure, lang: pageLang});
+                            else throw new Error(`Export "${tool.export}" nicht gefunden in ${tool.module}`);
+                        } catch (err) {
+                            console.error(`[toolbar] ${tool.id} Fehler:`, err);
+                            if (window.juleError) window.juleError(`Toolbar ${tool.id}: ${err.message}`);
+                            alert(`Fehler beim Öffnen von ${lang.t(tool.label)}:\n${err.message}`);
+                        }
+                    },
+                },
+            });
+            setIcon(btn, tool.icon);
+        };
+    });
+
+    // Render-All Button (rendert auch alle Wasserzeichen-Bilder neu – kann dauern)
+    builders.render = () => {
+        const renderBtn = dom.create({
             parent: toolbar,
             tagName: 'button',
             type: 'button',
-            cssClassName: `toolbar-btn toolbar-${tool.id}`,
-            attr: {title: lang.t(tool.label), 'data-tool': tool.id},
+            cssClassName: 'toolbar-btn toolbar-render',
+            attr: {title: lang.t('renderAll')},
             listeners: {
                 click: async (e) => {
                     e.preventDefault();
-                    e.stopPropagation();
-                    console.log('[toolbar] Klick auf', tool.id, '→ lade', tool.module);
+                    renderBtn.disabled = true;
+                    renderBtn.classList.add('working');
+                    setIcon(renderBtn, 'refresh');
                     try {
-                        // Lazy Loading: View-Modul erst beim Klick laden
-                        const mod = await import(tool.module);
-                        console.log('[toolbar] Modul geladen:', tool.id, Object.keys(mod));
-                        const openFn = mod[tool.export];
-                        if (openFn) {
-                            openFn({page, structure, lang: pageLang});
-                            console.log('[toolbar] geöffnet:', tool.id);
-                        } else {
-                            throw new Error(`Export "${tool.export}" nicht gefunden in ${tool.module}`);
-                        }
+                        await ajax.renderAll();   // startet Job, antwortet sofort mit jobId
+                        // Button bleibt disabled + spinnernd, bis der Job fertig ist (Poll via ssgStatus)
+                        const pollTimer = setInterval(async () => {
+                            try {
+                                const st = await ajax.ssgStatus();
+                                const job = st.renderJob;
+                                if (!job || job.status !== 'running') {
+                                    clearInterval(pollTimer);
+                                    renderBtn.disabled = false;
+                                    renderBtn.classList.remove('working');
+                                }
+                            } catch { clearInterval(pollTimer); renderBtn.disabled = false; renderBtn.classList.remove('working'); }
+                        }, 500);
                     } catch (err) {
-                        console.error(`[toolbar] ${tool.id} Fehler:`, err);
-                        if (window.juleError) window.juleError(`Toolbar ${tool.id}: ${err.message}`);
-                        alert(`Fehler beim Öffnen von ${lang.t(tool.label)}:\n${err.message}`);
+                        console.error('Render-All Fehler:', err);
+                        if (window.juleError) window.juleError('Render-All: ' + (err.message || err));
+                        renderBtn.disabled = false;
+                        renderBtn.classList.remove('working');
                     }
                 },
             },
         });
-        setIcon(btn, tool.icon);
-    });
-
-    // Render-All Button (rendert auch alle Wasserzeichen-Bilder neu – kann dauern)
-    const renderBtn = dom.create({
-        parent: toolbar,
-        tagName: 'button',
-        type: 'button',
-        cssClassName: 'toolbar-btn toolbar-render',
-        attr: {title: lang.t('renderAll')},
-        listeners: {
-            click: async (e) => {
-                e.preventDefault();
-                renderBtn.disabled = true;
-                renderBtn.classList.add('working');
-                setIcon(renderBtn, 'refresh');
-                try {
-                    await ajax.renderAll();   // startet Job, antwortet sofort mit jobId
-                    // Button bleibt disabled + spinnernd, bis der Job fertig ist (Poll via ssgStatus)
-                    const pollTimer = setInterval(async () => {
-                        try {
-                            const st = await ajax.ssgStatus();
-                            const job = st.renderJob;
-                            if (!job || job.status !== 'running') {
-                                clearInterval(pollTimer);
-                                renderBtn.disabled = false;
-                                renderBtn.classList.remove('working');
-                            }
-                        } catch { clearInterval(pollTimer); renderBtn.disabled = false; renderBtn.classList.remove('working'); }
-                    }, 500);
-                } catch (err) {
-                    console.error('Render-All Fehler:', err);
-                    if (window.juleError) window.juleError('Render-All: ' + (err.message || err));
-                    renderBtn.disabled = false;
-                    renderBtn.classList.remove('working');
-                }
-            },
-        },
-    });
-    setIcon(renderBtn, 'refresh');
+        setIcon(renderBtn, 'refresh');
+    };
 
     // Zur Hauptseite (Editor-Modus, gleiche Sprache)
-    const homeBtn = dom.create({
-        parent: toolbar,
-        tagName: 'button',
-        type: 'button',
-        cssClassName: 'toolbar-btn toolbar-home',
-        attr: {title: lang.t('gotoHome')},
-        listeners: {
-            click: (e) => {
-                e.preventDefault();
-                const base = pageLang === 'de' ? '/' : `/${pageLang}/`;
-                location.href = `${base}?edit=true`;
+    builders.home = () => {
+        const homeBtn = dom.create({
+            parent: toolbar,
+            tagName: 'button',
+            type: 'button',
+            cssClassName: 'toolbar-btn toolbar-home',
+            attr: {title: lang.t('gotoHome')},
+            listeners: {
+                click: (e) => {
+                    e.preventDefault();
+                    const base = pageLang === 'de' ? '/' : `/${pageLang}/`;
+                    location.href = `${base}?edit=true`;
+                },
             },
-        },
-    });
-    setIcon(homeBtn, 'home');
+        });
+        setIcon(homeBtn, 'home');
+    };
 
     // Frontend in neuem Fenster (ohne ?edit=true)
-    const feBtn = dom.create({
-        parent: toolbar,
-        tagName: 'button',
-        type: 'button',
-        cssClassName: 'toolbar-btn toolbar-frontend',
-        attr: {title: lang.t('showFrontend')},
-        listeners: {
-            click: (e) => {
-                e.preventDefault();
-                const url = new URL(location.href);
-                url.searchParams.delete('edit');
-                window.open(url.toString(), '_blank', 'noopener');
+    builders.frontend = () => {
+        const feBtn = dom.create({
+            parent: toolbar,
+            tagName: 'button',
+            type: 'button',
+            cssClassName: 'toolbar-btn toolbar-frontend',
+            attr: {title: lang.t('showFrontend')},
+            listeners: {
+                click: (e) => {
+                    e.preventDefault();
+                    const url = new URL(location.href);
+                    url.searchParams.delete('edit');
+                    window.open(url.toString(), '_blank', 'noopener');
+                },
             },
-        },
-    });
-    setIcon(feBtn, 'frontend');
+        });
+        setIcon(feBtn, 'frontend');
+    };
 
     // Logout: Token invalidieren + localStorage löschen + zurück zur statischen Ansicht
-    const logoutBtn = dom.create({
-        parent: toolbar,
-        tagName: 'button',
-        type: 'button',
-        cssClassName: 'toolbar-btn toolbar-logout',
-        attr: {title: lang.t('logout')},
-        listeners: {
-            click: async (e) => {
-                e.preventDefault();
-                try {
-                    await ajax.logout();
-                } catch (err) {
-                    console.warn('Logout-Serverfehler (ignoriert):', err);
-                }
-                ajax.clearToken();
-                const url = new URL(location.href);
-                url.searchParams.delete('edit');
-                location.href = url.toString();
+    builders.logout = () => {
+        const logoutBtn = dom.create({
+            parent: toolbar,
+            tagName: 'button',
+            type: 'button',
+            cssClassName: 'toolbar-btn toolbar-logout',
+            attr: {title: lang.t('logout')},
+            listeners: {
+                click: async (e) => {
+                    e.preventDefault();
+                    try {
+                        await ajax.logout();
+                    } catch (err) {
+                        console.warn('Logout-Serverfehler (ignoriert):', err);
+                    }
+                    ajax.clearToken();
+                    const url = new URL(location.href);
+                    url.searchParams.delete('edit');
+                    location.href = url.toString();
+                },
             },
-        },
-    });
+        });
+        setIcon(logoutBtn, 'logout');
+    };
 
-    setIcon(logoutBtn, 'logout');
+    // ---------- Buttons in fester Reihenfolge rendern ----------
+    ORDER.forEach(id => { if (builders[id]) builders[id](); });
+
     return toolbar;
 };

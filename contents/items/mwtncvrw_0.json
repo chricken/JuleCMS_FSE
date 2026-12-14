@@ -1,7 +1,7 @@
 {
   "title": "Eine Slideshow",
   "type": "textImageLeft",
-  "content": "Der Text neben der Überschrift.",
+  "content": "Der Text neben der Überschrift.Wer hätte damit gerechnet.",
   "links": [],
   "visible": true,
   "images": [
@@ -10,13 +10,9 @@
     "mwtnek93_3",
     "mwtnf5br_11",
     "mwtnkkq5_18",
-    "mwtnkouj_19",
     "mwtnkqfy_20",
-    "mwx6cahf_0",
-    "mwx6cahh_1",
-    "mwx6cahn_2",
-    "mwx6cahs_3",
-    "mwx6cahs_4"
+    "mwtnkouj_19",
+    "mwx6cahf_0"
   ],
   "tags": [],
   "children": [],
@@ -26,5 +22,7 @@
   "layout": "",
   "id": "mwtncvrw_0",
   "crDate": 1795461396188,
-  "chDate": 1796064526569
+  "chDate": 1796946921251,
+  "content_en": "The text next to the headline.",
+  "content_nl": "De tekst naast de kop."
 }

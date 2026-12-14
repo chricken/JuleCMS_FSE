@@ -5,7 +5,6 @@ import dom from './dom.js';
 import ajax from './ajax.js';
 import lang from './lang.js';
 import {iconButton, setIcon} from './icons.js';
-import {makeClearable} from './helpers.js';
 
 let modalRoot = null;
 
@@ -54,48 +53,140 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
     return {modal, body, footer, close: closeModal};
 };
 
-// ---------- Login-Modal ----------
-export const openLoginModal = ({passwordSet = true, onSuccess}) => {
+// ---------- Login-Modal (Magic-Link, kein Passwort) ----------
+export const openLoginModal = ({adminEmailSet = true, onSuccess}) => {
     const {body, footer, close} = openModal({title: lang.t('login')});
     const form = dom.create({parent: body, tagName: 'form', cssClassName: 'form login-form'});
 
-    if (!passwordSet) {
-        dom.create({parent: form, tagName: 'p', text: 'Noch kein Passwort gesetzt – jetzt anlegen:'});
+    // Keine Admin-Mail hinterlegt → nur Hinweis, keine Eingabemaske
+    if (!adminEmailSet) {
+        dom.create({parent: form, tagName: 'p', cssClassName: 'form-error', text: lang.t('noAdminEmail')});
+        return;
     }
 
-    const input = makeClearable(dom.create({
-        parent: form, tagName: 'input', type: 'password', cssClassName: 'input',
-        attr: {placeholder: lang.t('password'), required: 'required', autocomplete: 'current-password'},
-    }));
-    const err = dom.create({parent: form, cssClassName: 'form-error hidden'});
+    dom.create({parent: form, tagName: 'p', text: lang.t('loginLinkHint')});
+    const msg = dom.create({parent: form, cssClassName: 'form-error hidden'});
+    const ok = dom.create({parent: form, cssClassName: 'form-success hidden'});
     const btn = dom.create({
         parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
-        text: passwordSet ? lang.t('login') : lang.t('save'),
+        text: lang.t('sendLoginLink'),
         listeners: {click: () => form.requestSubmit()},
     });
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        err.classList.add('hidden');
+        msg.classList.add('hidden');
+        ok.classList.add('hidden');
         btn.disabled = true;
         try {
-            const res = passwordSet
-                ? await ajax.login(input.value)
-                : await ajax.savePassword(input.value);
-            if (res.authenticated || res.status === 'success') {
-                if (res.token) ajax.setToken(res.token);
-                close();
-                onSuccess?.();
+            const res = await ajax.requestLoginLink();
+            if (res.status === 'success') {
+                ok.textContent = res.msg || lang.t('loginLinkSent');
+                ok.classList.remove('hidden');
+            } else if (res.needAdminEmail) {
+                msg.textContent = lang.t('noAdminEmail');
+                msg.classList.remove('hidden');
             } else {
-                err.textContent = res.msg || 'Fehler';
-                err.classList.remove('hidden');
+                msg.textContent = res.msg || 'Fehler';
+                msg.classList.remove('hidden');
             }
         } catch (err2) {
-            err.textContent = String(err2);
-            err.classList.remove('hidden');
+            msg.textContent = String(err2);
+            msg.classList.remove('hidden');
         } finally {
             btn.disabled = false;
         }
     });
-    input.focus();
+    btn.focus();
+};
+
+// ---------- Übersetzen/Sprachen-Modal ----------
+// Pro Textfeld im Editor: Autokorrektur (falls in Settings aktiv) + Übersetzung in jede
+// aktive Sprache. Übersetzung landet als <field>_<lang> im Item und ist manuell editierbar
+// (Textarea mit debounced Autosave).
+export const openLangModal = async ({item, field, langCode = null, onSaved, onChanged}) => {
+    const settingsRes = await ajax.loadSettings();
+    const s = settingsRes.payload || {};
+    const languages = Array.isArray(s.languages) ? s.languages : ['de'];
+    const defaultLang = s.defaultLanguage || 'de';
+    const extraLangs = languages.filter(l => l !== defaultLang);
+    const spellcheckOn = !!(s.llm?.spellcheck && s.llm?.provider && s.llm.provider !== 'none' && s.llm?.apiKey !== '');
+
+    const fieldKey = (code) => `${field}_${code}`;
+    const {body, footer, close} = openModal({title: `${lang.t('translateTitle')} – ${field}`, wide: true});
+
+    // Originaltext
+    dom.create({parent: body, tagName: 'p', cssClassName: 'form-label', text: lang.t('originalText') + ` (${defaultLang})`});
+    const orig = dom.create({parent: body, tagName: 'div', cssClassName: 'lang-original content-md', text: item[field] || ''});
+
+    // Debounced Autosave einer Übersetzung ins Item (<field>_<lang>)
+    const saveTranslation = (code, value) => {
+        item[fieldKey(code)] = value;
+        ajax.saveItem(item).then(() => onSaved?.(item, field, code)).catch(() => {});
+    };
+
+    // Autokorrektur-Button (korrigiert den Originaltext) – nur wenn in Settings aktiv
+    const actions = dom.create({parent: body, cssClassName: 'lang-actions'});
+    if (spellcheckOn) {
+        dom.create({
+            parent: actions, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm',
+            text: lang.t('autocorrect'),
+            listeners: {click: async (e) => {
+                const btn = e.target.closest('button');
+                btn.disabled = true;
+                try {
+                    const res = await ajax.spellcheck(item[field] || '');
+                    if (res.status === 'success' && res.payload) {
+                        item[field] = res.payload;
+                        orig.textContent = res.payload;
+                        await ajax.saveItem(item);
+                        onSaved?.(item, field, null);
+                    } else {
+                        alert(res.msg || 'Fehler');
+                    }
+                } catch (err) { alert(String(err)); }
+                btn.disabled = false;
+            }},
+        });
+    }
+    dom.create({parent: body, tagName: 'p', cssClassName: 'form-hint', text: lang.t('saveTranslationHint')});
+
+    // Alle Übersetzungen auf einmal: pro aktiver Sprache ein eigener Block mit
+    // "Übersetzen"-Button + Textarea (vorbefüllt, manuell editierbar, debounced save)
+    const textareas = {};
+    for (const code of extraLangs) {
+        const wrap = dom.create({parent: body, cssClassName: 'lang-block'});
+        const head = dom.create({parent: wrap, cssClassName: 'lang-block-head'});
+        dom.create({parent: head, tagName: 'span', cssClassName: 'form-label', text: `${lang.t('translation')} (${code.toUpperCase()})`});
+        dom.create({
+            parent: head, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm',
+            text: `${lang.t('translateTo')} ${code.toUpperCase()}`,
+            listeners: {click: async (e) => {
+                const btn = e.target.closest('button');
+                btn.disabled = true;
+                try {
+                    const res = await ajax.translate(item[field] || '', code);
+                    if (res.status === 'success' && res.payload) {
+                        ta.value = res.payload;
+                        saveTranslation(code, ta.value);
+                    } else {
+                        alert(res.msg || 'Fehler');
+                    }
+                } catch (err) { alert(String(err)); }
+                btn.disabled = false;
+            }},
+        });
+        const ta = dom.create({parent: wrap, tagName: 'textarea', cssClassName: 'input lang-textarea', attr: {rows: '5', placeholder: code}});
+        ta.value = item[fieldKey(code)] || '';
+        textareas[code] = ta;
+        let timer = null;
+        ta.addEventListener('input', () => {
+            onChanged?.(); // Block-Rahmen rot (editing) während der Änderung
+            clearTimeout(timer);
+            timer = setTimeout(() => saveTranslation(code, ta.value), 800);
+        });
+    }
+    if (langCode && textareas[langCode]) textareas[langCode].focus();
+
+    dom.create({parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn', text: lang.t('close') || 'Schließen', listeners: {click: close}});
 };

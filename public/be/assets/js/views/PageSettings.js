@@ -128,6 +128,8 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
     // ---------- Tab: Allgemein ----------
     const titleIn = field(pGeneral, lang.t('title'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.title || ''}}));
     const slugIn = field(pGeneral, lang.t('slug'), dom.create({tagName: 'input', cssClassName: 'input', attr: {value: page.slug || ''}}));
+    // Funktionsseiten: Slug ist die feste Route → nicht änderbar (serverseitig zusätzlich erzwungen)
+    if (page.system) slugIn.disabled = true;
 
     // Auto-Slug: Titel ändern → Slug neu generieren, solange Slug nicht manuell bearbeitet wurde
     let slugManuallyEdited = false;
@@ -143,6 +145,9 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
     const visibleIn = makeSwitch(dom.create({parent: visWrap, tagName: 'input', type: 'checkbox', attr: page.visible !== false ? {checked: 'checked'} : {}}), lang.t('visible'));
     const menuWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
     const menuIn = makeSwitch(dom.create({parent: menuWrap, tagName: 'input', type: 'checkbox', attr: page.menuVisible !== false ? {checked: 'checked'} : {}}), lang.t('menuVisible'));
+    // Newsletter-Float auf dieser Seite deaktivieren (global in Settings → Allgemein aktiv)
+    const nlFloatWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
+    const nlFloatIn = makeSwitch(dom.create({parent: nlFloatWrap, tagName: 'input', type: 'checkbox', attr: page.newsletterFloatDisabled === true ? {checked: 'checked'} : {}}), lang.t('newsletterFloatDisablePage'));
 
     // ---------- Tab: Medien ----------
     const imgField = (panel, labelText, currentID, inheritField) => {
@@ -155,7 +160,7 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
         }
         let curID = currentID || '';
         const preview = dom.create({parent: wrap, cssClassName: 'image-preview-thumb'});
-        const renderThumb = () => { preview.innerHTML = curID ? `<img src="/api/getImg/media/${curID}_160.png" alt="">` : ''; };
+        const renderThumb = () => { preview.innerHTML = curID ? `<img src="/api/getImg/media/${curID}_160" alt="">` : ''; };
         renderThumb();
         textButton({
             parent: wrap, text: lang.t('selectImage'), size: 'sm',
@@ -191,6 +196,7 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
             description: descIn.value,
             visible: visibleIn.checked,
             menuVisible: menuIn.checked,
+            newsletterFloatDisabled: nlFloatIn.checked,
             previewImage: getPreviewID(),
             ogImage: getOgImageID(),
             metaTitle: metaTitleIn.value,

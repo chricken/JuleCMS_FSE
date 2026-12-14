@@ -1,8 +1,0 @@
-/* Night Theme – importiert Basis + alle Theme-Varianten (Umschaltung via data-theme) */
-@import url('/assets/css/base.css');
-@import url('/assets/css/theme-variants.css');
-
-/* Night-spezifische Ergänzungen */
-.site-header { background: var(--color-bg); }
-.block-img { filter: brightness(0.92); }
-.lightbox-img { box-shadow: 0 8px 40px rgba(0, 0, 0, 0.8); }

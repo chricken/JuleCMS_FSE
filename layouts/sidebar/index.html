@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JuleCMS FSE</title>
+    <link rel="stylesheet" href="/layouts/sidebar/assets/css/styles.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <script>
+        // Theme vor dem CSS-Paint setzen (verhindert Flash)
+        try {
+            var t = localStorage.getItem('juleColorScheme') || 'day';
+            document.documentElement.setAttribute('data-color-scheme', t);
+        } catch(e) {}
+    </script>
+</head>
+<body>
+<script>
+    const isEdit = new URLSearchParams(location.search).get('edit') === 'true';
+    if (isEdit) {
+        const css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = '/be/assets/css/be.css';
+        document.head.appendChild(css);
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = '/be/assets/js/editor.js';
+        document.head.appendChild(s);
+    } else {
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = '/layouts/sidebar/assets/js/frontend.js';
+        document.head.appendChild(s);
+    }
+    // Mauseffekt (Settings → Maus): Config per API laden, Engine dynamisch starten
+    fetch('/api/mouseFx').then(r => r.json()).then(res => {
+        if (res && res.payload && res.payload.enabled === true) {
+            window.__MOUSEFX__ = res.payload;
+            const m = document.createElement('script');
+            m.type = 'module';
+            m.src = '/assets/js/mousefx.js';
+            document.head.appendChild(m);
+        }
+    }).catch(() => {});
+</script>
+</body>
+</html>

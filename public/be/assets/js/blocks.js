@@ -8,7 +8,7 @@ import ajax from './ajax.js';
 import dom from './dom.js';
 import lang from './lang.js';
 import {setIcon, iconButton, textButton} from './icons.js';
-import {openModal} from './modal.js';
+import {openModal, openLangModal} from './modal.js';
 import {shortFilename, makeClearable, makeSwitch} from './helpers.js';
 import {GALLERY_TEMPLATES, GALLERY_TEMPLATE_NAMES, getTemplate, buildCells, mergeCells, splitCell, normalizeCells} from './gallery.js';
 import {mediaThumb} from './mediaThumb.js';
@@ -51,6 +51,13 @@ const makeSaver = (blockEl, getData) => {
 };
 
 // ---------- Markdown (einfach, inline) ----------
+// Nur ungefährliche URL-Schemes (kein javascript:, data: ...) – wie serverseitig in lib/render.js
+const safeUrl = (url) => {
+    const u = String(url || '').trim();
+    if (/^(https?|mailto|tel):/i.test(u)) return u;
+    if (/^[a-z][a-z0-9+.-]*:/i.test(u)) return '#';
+    return u;
+};
 const renderMD = (text) => {
     if (!text) return '';
     let html = String(text)
@@ -58,7 +65,7 @@ const renderMD = (text) => {
     html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
     html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
     html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>');
+    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (m, t, u) => `<a href="${safeUrl(u)}">${t}</a>`);
     html = html.replace(/\n/g, '<br>');
     return html;
 };
@@ -370,6 +377,59 @@ export const openBlockPicker = ({x, y, onSelect}) => {
 
 // ---------- Einzelner Block rendern (Editor) ----------
 // overrides (z. B. Newsletter-Modal): onRemove, onDuplicate, onDragStart, onSettings, onDrop(dragID, targetIndex)
+// Text eines contenteditable-Felds auslesen – ohne die lang-tools (Badges/Translate-Button),
+// sonst landet deren Text (z. B. "en\nnl") via innerText im gespeicherten Content.
+const textWithoutTools = (el) => {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll('.lang-tools').forEach(t => t.remove());
+    return clone.innerText;
+};
+
+// ---------- Sprach-Tools: Übersetzen-Button + Sprach-Badges an jedem Textfeld ----------
+// Badge pro aktiver Sprache (grün = <field>_<lang> existiert, rot = fehlt), Klick öffnet das
+// Übersetzen-Modal für diese Sprache. Button oben rechts öffnet das Modal allgemein.
+let editorSettingsCache = null;
+const loadEditorSettings = () => editorSettingsCache || (editorSettingsCache = ajax.loadSettings().then(r => r.payload || {}).catch(() => ({})));
+
+const attachLangTools = (container, item) => {
+    container.querySelectorAll('[contenteditable="true"]').forEach(el => {
+        if (el.dataset.langTools) return;
+        el.dataset.langTools = '1';
+        const field = el.dataset.field || (el.tagName === 'H3' || el.classList.contains('block-title-editable') || el.classList.contains('block-heading-editable') ? 'title' : 'content');
+        el.classList.add('lang-host');
+        const tools = dom.create({parent: el, cssClassName: 'lang-tools', attr: {contenteditable: 'false'}});
+        const badges = dom.create({parent: tools, cssClassName: 'lang-badges'});
+        const refreshBadges = async () => {
+            const s = await loadEditorSettings();
+            const langs = Array.isArray(s.languages) ? s.languages : ['de'];
+            const def = s.defaultLanguage || 'de';
+            dom.clear(badges);
+            for (const code of langs.filter(l => l !== def)) {
+                const has = !!String(item[`${field}_${code}`] || '').trim();
+                dom.create({
+                    parent: badges, tagName: 'button', type: 'button',
+                    cssClassName: 'lang-badge ' + (has ? 'ok' : 'missing'),
+                    text: code, attr: {title: `${lang.t('translation')} (${code})`},
+                    listeners: {click: () => openLangModal({item, field, langCode: code, onSaved, onChanged})},
+                });
+            }
+        };
+        refreshBadges();
+        // Rahmen des Blocks: rot während Änderung im Modal, gelb während Speichern
+        const onChanged = () => { container.classList.add('editing'); container.classList.remove('saving'); };
+        const onSaved = () => {
+            refreshBadges();
+            container.classList.add('saving');
+            container.classList.remove('editing');
+            setTimeout(() => container.classList.remove('saving'), 600);
+        };
+        iconButton({
+            parent: tools, icon: 'translate', variant: 'overlay', title: lang.t('translateTitle'),
+            onClick: () => openLangModal({item, field, onSaved, onChanged}),
+        });
+    });
+};
+
 export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent, overrides = {}}) => {
     const container = dom.create({
         parent,
@@ -413,6 +473,7 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
     // Block-Inhalt je nach Typ
     const content = dom.create({parent: container, cssClassName: 'block-content'});
     renderBlockContent({item, content, saver, lang: blockLang, pageID, onChanged});
+    attachLangTools(container, item);
 
     // Drag-Events: Container ist Drop-Ziel (vor/hinter sich), Quelle ist der Handle-Button
     container.addEventListener('dragover', (e) => {
@@ -469,7 +530,7 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                 cssClassName: 'block-heading-editable', content: renderMD(item.title || item.content || ''),
                 attr: {contenteditable: 'true', 'data-field': 'content', 'data-placeholder': lang.t('placeholderHeading')},
             });
-            h.addEventListener('input', () => { item.content = h.textContent; item.title = h.innerText; saver(); });
+            h.addEventListener('input', () => { item.content = textWithoutTools(h); item.title = textWithoutTools(h); saver(); });
             break;
         }
         case 'contactForm': {
@@ -478,13 +539,13 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                     parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
                     content: renderMD(item.title || ""), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
                 });
-                t.addEventListener('input', () => { item.title = t.innerText; saver(); });
+                t.addEventListener('input', () => { item.title = textWithoutTools(t); saver(); });
             }
             const c = dom.create({
                 parent: content, cssClassName: 'block-text-editable content-md',
                 content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-field': 'content', 'data-placeholder': lang.t('placeholderText')},
             });
-            c.addEventListener('input', () => { item.content = c.innerText; saver(); });
+            c.addEventListener('input', () => { item.content = textWithoutTools(c); saver(); });
             // Formular-Vorschau (nicht funktional im Editor)
             const formPrev = dom.create({parent: content, cssClassName: 'contact-form contact-form-preview', attr: {contenteditable: 'false'}});
             dom.create({parent: formPrev, tagName: 'input', type: 'text', attr: {placeholder: lang.t('contactNamePh'), disabled: 'disabled'}});
@@ -500,13 +561,13 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                     parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
                     content: renderMD(item.title || ""), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
                 });
-                t.addEventListener('input', () => { item.title = t.innerText; saver(); });
+                t.addEventListener('input', () => { item.title = textWithoutTools(t); saver(); });
             }
             const c = dom.create({
                 parent: content, cssClassName: 'block-text-editable content-md',
                 content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-field': 'content', 'data-placeholder': lang.t('placeholderText')},
             });
-            c.addEventListener('input', () => { item.content = c.innerText; saver(); });
+            c.addEventListener('input', () => { item.content = textWithoutTools(c); saver(); });
             break;
         }
         case 'divider': {
@@ -520,7 +581,7 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                 parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
                 content: renderMD(item.title || lang.t('title')), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
             });
-            title.addEventListener('input', () => { item.title = title.innerText; saver(); });
+            title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const mediaArea = dom.create({parent: content, cssClassName: 'block-media-area', attr: {'data-field': 'images'}});
             setupMediaArea(mediaArea, item, saver);
             break;
@@ -530,7 +591,7 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                 parent: content, tagName: 'h3', cssClassName: 'block-title-editable',
                 content: renderMD(item.title || lang.t('gallery')), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
             });
-            title.addEventListener('input', () => { item.title = title.innerText; saver(); });
+            title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             renderGalleryEditor({parent: content, item, saver, lang: blockLang});
             break;
         }
@@ -543,9 +604,9 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             setupMediaArea(mediaArea, item, saver);
             const textWrap = dom.create({parent: wrap, cssClassName: 'text-image-text'});
             const t = dom.create({parent: textWrap, tagName: 'h3', content: renderMD(item.title || ""), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
-            t.addEventListener('input', () => { item.title = t.innerText; saver(); });
+            t.addEventListener('input', () => { item.title = textWithoutTools(t); saver(); });
             const c = dom.create({parent: textWrap, cssClassName: 'block-text-editable content-md', content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderText')}});
-            c.addEventListener('input', () => { item.content = c.innerText; saver(); });
+            c.addEventListener('input', () => { item.content = textWithoutTools(c); saver(); });
             break;
         }
         case 'linkCard': {
@@ -567,13 +628,13 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                 parent: wrap, tagName: 'h3', cssClassName: 'block-title-editable',
                 content: renderMD(item.title || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')},
             });
-            t.addEventListener('input', () => { item.title = t.innerText; saver(); });
+            t.addEventListener('input', () => { item.title = textWithoutTools(t); saver(); });
             break;
         }
         case 'columns': {
             const count = item.settings?.count || 2;
             const title = dom.create({parent: content, tagName: 'h3', content: renderMD(item.title || lang.t('columns')), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
-            title.addEventListener('input', () => { item.title = title.innerText; saver(); });
+            title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const row = dom.create({parent: content, cssClassName: 'columns-row', styles: {'--cols': count}});
             (item.children || []).forEach((childID, i) => {
                 const col = dom.create({parent: row, cssClassName: 'column-cell', attr: {'data-child-id': childID}});
@@ -601,7 +662,7 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
         }
         case 'accordion': {
             const title = dom.create({parent: content, tagName: 'h3', content: renderMD(item.title || lang.t('accordion')), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
-            title.addEventListener('input', () => { item.title = title.innerText; saver(); });
+            title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const list = dom.create({parent: content, cssClassName: 'accordion-list'});
             (item.children || []).forEach((childID, i) => {
                 const accItem = dom.create({parent: list, cssClassName: 'accordion-item'});
@@ -616,7 +677,7 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                 parent: content, cssClassName: 'block-text-editable content-md',
                 content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderText')},
             });
-            c.addEventListener('input', () => { item.content = c.innerText; saver(); });
+            c.addEventListener('input', () => { item.content = textWithoutTools(c); saver(); });
         }
     }
 };
@@ -644,7 +705,7 @@ const setupMediaArea = (mediaArea, item, saver) => {
                 attr: {draggable: 'true', 'data-media-id': id, 'data-index': idx},
             });
             const meta = mediaMetaCache.get(id);
-            mediaThumb({parent: wrap, m: meta || {id, filename: `${id}_350.png`, resized: [{filename: `${id}_350.png`}]}, cls: 'block-thumb', imgCls: 'block-thumb'});
+            mediaThumb({parent: wrap, m: meta || {id, filename: `${id}_350`, resized: [{filename: `${id}_350`}]}, cls: 'block-thumb', imgCls: 'block-thumb'});
             // Entfernen-Icon oben rechts im Bild (Styleguide: .overlay-actions + icon-btn-overlay)
             const thumbActions = dom.create({parent: wrap, cssClassName: 'overlay-actions', attr: {contenteditable: 'false'}});
             iconButton({
@@ -778,7 +839,7 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
             if (mediaID) {
                 const meta = mediaMetaCache.get(mediaID);
                 mediaThumb({
-                    parent: cellEl, m: meta || {id: mediaID, filename: `${mediaID}_350.png`, resized: [{filename: `${mediaID}_350.png`}]},
+                    parent: cellEl, m: meta || {id: mediaID, filename: `${mediaID}_350`, resized: [{filename: `${mediaID}_350`}]},
                     imgCls: 'gallery-cell-img',
                 });
             } else {
@@ -1223,9 +1284,18 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
     // Header
     const header = dom.create({parent, tagName: 'header', cssClassName: 'site-header editor-header'});
     dom.create({parent: header, tagName: 'h1', cssClassName: 'site-title', text: page.title || 'JuleCMS'});
+    // Funktionsseite (404, Newsletter-Bestätigungen): Hinweis-Banner
+    if (page.system) {
+        dom.create({
+            parent: header, cssClassName: 'system-page-banner',
+            text: `⚙ ${lang.t('systemPageHint', {route: '/' + (page.slug || page.id)})}`,
+        });
+    }
 
-    // Navigation wie im FE: Ebene 1 horizontal, Ebene 2 (Kinder der aktiven Seite) als Zeile darunter,
-    // ab Ebene 3 nested. Links mit ?edit=true.
+    // Navigation wie im FE (render.js buildNavTree): rekursiv verschachtelt –
+    // Unterseiten stehen im <li> der Eltern-Seite, nicht als eigene Zeile darunter.
+    // Nur der Zweig der aktiven Seite (Vorfahren-Kette inkl. Seite selbst) ist aufgeklappt.
+    // Links mit ?edit=true.
     const nav = dom.create({parent: header, tagName: 'nav', cssClassName: 'main-nav'});
     const navPath = (p) => {
         const chain = [];
@@ -1237,49 +1307,44 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
         return chain.join('/');
     };
     const navHref = (p) => pageLang === 'de' ? `/${navPath(p)}?edit=true` : `/${pageLang}/${navPath(p)}?edit=true`;
-    const navLink = (p, parentUl) => {
-        const li = dom.create({parent: parentUl, tagName: 'li'});
-        dom.create({parent: li, tagName: 'a', href: navHref(p), text: p.title, cssClassName: p.id === page.id ? 'active' : ''});
-        return li;
-    };
-    const kidsOf = (parentID) => {
-        const parent = structure.pages.find(p => p.id === parentID);
-        return (parent?.children || []).map(id => structure.pages.find(p => p.id === id)).filter(p => p && p.visible);
-    };
-    // Ebene 1
-    const ul0 = dom.create({parent: nav, tagName: 'ul', cssClassName: 'nav-level-0'});
-    kidsOf('root').forEach(p => navLink(p, ul0));
-    // Ebene 2: Kinder der aktiven Seite als eigene Zeile; ab Ebene 3 nested
-    // aktive Seite bzw. nächster Vorfahr mit sichtbaren Kindern
+    // Vorfahren-Kette der aktiven Seite (inkl. Seite selbst)
     const chain = [];
     let cur = page;
     while (cur && cur.id !== 'root') {
         chain.unshift(cur);
         cur = structure.pages.find(pg => (pg.children || []).includes(cur.id));
     }
-    const activePage = chain.find(p => kidsOf(p.id).length) || {id: 'root'};
-    const level1 = (activePage.id || 'root') === 'root' ? [] : kidsOf(activePage.id);
-    if (level1.length) {
-        const ul1 = dom.create({parent: nav, tagName: 'ul', cssClassName: 'nav-level-1'});
-        const buildNested = (parentID, parentUl, depth) => {
-            kidsOf(parentID).forEach(p => {
-                const li = navLink(p, parentUl);
-                const kids = kidsOf(p.id);
-                if (kids.length) {
-                    const sub = dom.create({parent: li, tagName: 'ul', cssClassName: `nav-level-${depth + 1}`});
-                    buildNested(p.id, sub, depth + 1);
-                }
-            });
-        };
-        level1.forEach(p => {
-            const li = navLink(p, ul1);
-            const kids = kidsOf(p.id);
-            if (kids.length) {
-                const sub = dom.create({parent: li, tagName: 'ul', cssClassName: 'nav-level-2'});
-                buildNested(p.id, sub, 2);
+    const openIDs = new Set(chain.map(p => p.id));
+    const kidsOf = (parentID) => {
+        const parent = structure.pages.find(p => p.id === parentID);
+        return (parent?.children || [])
+            .map(id => structure.pages.find(p => p.id === id))
+            .filter(p => p && p.visible && p.menuVisible !== false);
+    };
+    const navLink = (p, parentUl) => {
+        const li = dom.create({parent: parentUl, tagName: 'li'});
+        const isActive = p.id === page.id;
+        const isAncestor = !isActive && openIDs.has(p.id);
+        dom.create({
+            parent: li, tagName: 'a', href: navHref(p), text: p.title,
+            cssClassName: isActive ? 'active' : (isAncestor ? 'ancestor' : ''),
+        });
+        return li;
+    };
+    // Rekursive Verschachtelung: Kinder im <li> des Elternpunkts; root immer offen,
+    // alle anderen nur wenn in der Vorfahren-Kette der aktiven Seite
+    const buildNavTree = (parentID, parentUl, depth) => {
+        if (parentID !== 'root' && !openIDs.has(parentID)) return;
+        kidsOf(parentID).forEach(p => {
+            const li = navLink(p, parentUl);
+            if (openIDs.has(p.id) && kidsOf(p.id).length) {
+                const sub = dom.create({parent: li, tagName: 'ul', cssClassName: `nav-level-${depth + 1}`});
+                buildNavTree(p.id, sub, depth + 1);
             }
         });
-    }
+    };
+    const ul0 = dom.create({parent: nav, tagName: 'ul', cssClassName: 'nav-level-0'});
+    buildNavTree('root', ul0, 0);
 
     // Sprachumschalter
     const langSwitch = dom.create({parent: header, cssClassName: 'lang-switcher'});

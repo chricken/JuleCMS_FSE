@@ -14,6 +14,19 @@ import {iconButton, textButton} from '../icons.js';
 // Parent einer Seite finden
 const findParent = (pages, pageID) => pages.find(p => (p.children || []).includes(pageID)) || null;
 
+// Vorfahren-Kette einer Seite: [root, ..., page]
+const ancestorsOf = (pages, page) => {
+    const chain = [page];
+    let cur = page;
+    while (cur && cur.id !== 'root') {
+        const parent = findParent(pages, cur.id);
+        if (!parent) break;
+        chain.unshift(parent);
+        cur = parent;
+    }
+    return chain;
+};
+
 export const openStructureModal = ({page, structure, lang: pageLang}) => {
     const pages = structure.pages;
     const {body, close} = openModal({title: lang.t('structure'), wide: true});
@@ -25,6 +38,10 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
         close();
         openStructureModal({page, structure: {pages: newPages}, lang: pageLang});
     };
+
+    // Aufgeklappt-Status: standardmäßig nur die Vorfahren der aktiven Seite + die aktive Seite selbst
+    const activeChainIDs = new Set(ancestorsOf(pages, page).map(p => p.id));
+    const openIDs = new Set(activeChainIDs);
 
     // ---------- Toolbar ----------
     const toolbar = dom.create({parent: body, cssClassName: 'modal-toolbar'});
@@ -47,15 +64,37 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
         });
         const row = dom.create({
             parent: node, cssClassName: 'structure-row',
-            attr: {draggable: (p.id !== 'root' && !p.is404) ? 'true' : 'false'},
+            attr: {draggable: (p.id !== 'root' && !p.system) ? 'true' : 'false'},
         });
         dom.create({parent: row, cssClassName: 'structure-indent', text: '　'.repeat(depth)});
+
+        // Auf/Zu-Toggle für Seiten mit Kindern
+        const hasKids = (p.children || []).length > 0;
+        const isOpen = openIDs.has(p.id);
+        let toggleBtn = null;
+        if (hasKids) {
+            toggleBtn = dom.create({
+                parent: row, tagName: 'button', cssClassName: 'structure-toggle' + (isOpen ? ' open' : ''),
+                attr: {type: 'button', 'aria-label': 'Auf/Zu'},
+                content: '▸',
+            });
+            toggleBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (openIDs.has(p.id)) openIDs.delete(p.id);
+                else openIDs.add(p.id);
+                toggleBtn.classList.toggle('open', openIDs.has(p.id));
+                toggleBtn.textContent = openIDs.has(p.id) ? '▾' : '▸';
+                const cc = node.querySelector('.structure-children');
+                if (cc) cc.style.display = openIDs.has(p.id) ? '' : 'none';
+            });
+        }
+
         dom.create({
             parent: row, tagName: 'span', cssClassName: 'structure-title' + (p.id === page.id ? ' active' : ''),
             text: p.title || p.id,
         });
-        if (p.is404) {
-            dom.create({parent: row, cssClassName: 'badge badge-primary', text: '404'});
+        if (p.system) {
+            dom.create({parent: row, cssClassName: 'badge badge-primary', text: lang.t('systemType_' + p.system)});
         }
 
         // ---------- Actions (Styleguide: .row-actions + .icon-btn-sm mit SVG) ----------
@@ -111,8 +150,8 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
             },
         });
 
-        // Löschen (nicht für root und nicht für die 404-Seite)
-        if (p.id !== 'root' && !p.is404) {
+        // Löschen (nicht für root und nicht für Funktionsseiten)
+        if (p.id !== 'root' && !p.system) {
             iconButton({
                 parent: actions, icon: 'trash', size: 'sm', variant: 'danger', title: lang.t('delete'),
                 onClick: async () => {
@@ -123,13 +162,21 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
             });
         }
 
-        // ---------- Kinder ----------
-        const children = dom.create({parent: node, cssClassName: 'structure-children'});
-        (p.children || []).map(id => pages.find(pg => pg.id === id)).filter(Boolean)
-            .forEach(child => renderNode(child, children, depth + 1));
+        // ---------- Kinder (nur wenn aufgeklappt) ----------
+        if (hasKids) {
+            const children = dom.create({
+                parent: node, cssClassName: 'structure-children',
+                styles: {display: isOpen ? '' : 'none'},
+            });
+            if (toggleBtn) {
+                toggleBtn.textContent = isOpen ? '▾' : '▸';
+            }
+            (p.children || []).map(id => pages.find(pg => pg.id === id)).filter(pg => pg && !pg.system)
+                .forEach(child => renderNode(child, children, depth + 1));
+        }
 
         // ---------- Drag & Drop: before / after / into ----------
-        if (p.id !== 'root' && !p.is404) {
+        if (p.id !== 'root' && !p.system) {
             row.addEventListener('dragstart', (e) => {
                 e.dataTransfer.setData('text/page-id', p.id);
                 e.dataTransfer.effectAllowed = 'move';
@@ -175,4 +222,5 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
 
     const root = pages.find(p => p.id === 'root');
     if (root) renderNode(root, tree, 0);
+    // Funktionsseiten (system) werden nicht im Baum gezeigt – eigener Toolbar-Punkt (SystemPages.js)
 };

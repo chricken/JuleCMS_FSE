@@ -1,7 +1,7 @@
 {
   "title": "Bilder sind jetzt Rechts",
   "type": "textImageRight",
-  "content": "Seit 1981 organisieren Menschenrechtsorganisationen wie z. B. Terre des Femmes oder Zonta International jedes Jahr zum 25. November Veranstaltungen, bei denen die Einhaltung der Menschenrechte gegenüber Frauen und Mädchen thematisiert wird. Sie haben die allgemeine Stärkung von Frauenrechten zum Ziel. Dabei sollen vor allem Themen wie Zwangsprostitution, sexueller Missbrauch, Sextourismus, Vergewaltigung, Beschneidung von Frauen, häusliche Gewalt, Zwangsheirat, geschlechtsselektive Abtreibung, weibliche Armut, Femizid etc. zur Sprache kommen. Außerdem sollen Programme unterstützt werden, die sich ausdrücklich für eine Gleichstellung von Frauen einsetzen; etwa im Bereich Erbrecht, Bildung, Privateigentum, bei aktivem und passivem Wahlrecht, Kreditwürdigkeit, Rechtsfähigkeit, Zugang zur Justiz und dem Sichtbarmachen von unbezahlter Arbeitsleistung.\n\nHintergrund für die Initiierung des Aktionstages war der Fall Mirabal. Die Schwestern Mirabal, Mitglieder der Movimiento Revolucionario 14 de Junio, wurden 1960 nach mehreren vorangegangenen Verhaftungen in der Dominikanischen Republik von Militärangehörigen des Diktators Rafael Trujillo verschleppt und dann ermordet. 1981 wurde bei einem Treffen lateinamerikanischer und karibischer Feministinnen der 25. November zum Gedenktag der Opfer von Gewalt an Frauen ausgerufen (Dia Internacional de la No Violencia Contra la Mujer) und 1999 offiziell durch die Vereinten Nationen (Resolution 54/134) aufgegriffen.[3] Die UN-Kampagne „Orange The World“ macht seit 1991 auf Gewalt aufmerksam: vom Internationalen Tag zur Beendigung der Gewalt gegen Frauen am 25. November bis zum 10. Dezember, dem Tag der Menschenrechte. Sie ist seit 2008 Teil der „UNiTE to End Violence against Women“ Kampagne des UN-Generalsekretärs, die von UN Women durchgeführt wird.",
+  "content": "Seit 1981 organisieren Menschenrechtsorganisationen wie z. B. Terre des Femmes oder Zonta International jedes Jahr zum 25. November Veranstaltungen, bei denen die Einhaltung der Menschenrechte gegenüber Frauen und Mädchen thematisiert wird. Sie haben die allgemeine Stärkung von Frauenrechten zum Ziel. Dabei sollen vor allem Themen wie Zwangsprostitution, sexueller Missbrauch, Sextourismus, Vergewaltigung, Beschneidung von Frauen, häusliche Gewalt, Zwangsheirat, geschlechtsselektive Abtreibung, weibliche Armut, Femizid etc. zur Sprache kommen. ",
   "links": [],
   "visible": true,
   "images": [
@@ -19,5 +19,9 @@
   "layout": "",
   "id": "mwtnojva_24",
   "crDate": 1795461940630,
-  "chDate": 1796195505742
+  "chDate": 1796946825239,
+  "content_en": "Since 1981, human rights organizations such as Terre des Femmes or Zonta International have been organizing annual events on November 25th to address the observance of human rights with regard to women and girls. Their goal is to generally strengthen women's rights. The focus is primarily on issues such as forced prostitution, sexual abuse, sex tourism, rape, female genital mutilation, domestic violence, forced marriage, sex-selective abortion, female poverty, femicide, etc.",
+  "content_nl": "Sinds 1981 organiseren mensenrechtenorganisaties zoals Terre des Femmes of Zonta International elk jaar op 25 november evenementen waarbij de naleving van mensenrechten ten opzichte van vrouwen en meisjes aan de orde wordt gesteld. Het algemene doel is de versterking van vrouwenrechten. Hierbij komen vooral thema’s als gedwongen prostitutie, seksueel misbruik, seks-toerisme, verkrachting, vrouwelijke besnijdenis, huiselijk geweld, gedwongen huwelijken, geslachtsselectieve abortus, vrouwelijke armoede, femicide en dergelijke aan bod.",
+  "title_en": "Pictures are now legal.",
+  "title_nl": "Afbeeldingen zijn nu rechts"
 }

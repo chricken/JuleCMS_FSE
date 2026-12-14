@@ -72,10 +72,13 @@ export const openSettingsModal = async () => {
         return {btn, panel};
     };
     const tGeneral = makeTab('general', 'tabGeneral');
+    const tLayout = makeTab('layout', 'tabLayout');
+    const tLanguages = makeTab('languages', 'tabLanguages');
     const tGraphics = makeTab('graphics', 'tabGraphics');
     const tMail = makeTab('mail', 'tabMail');
     const tNewsletter = makeTab('newsletter', 'tabNewsletterSettings');
     const tLLM = makeTab('llm', 'tabLLM');
+    const tMouse = makeTab('mouse', 'tabMouse');
     tGeneral.btn.classList.add('active');
     tGeneral.panel.classList.remove('hidden');
 
@@ -90,13 +93,6 @@ export const openSettingsModal = async () => {
 
     // ---------- Tab: Allgemein ----------
     const pGeneral = panels.general;
-    const themesRes = await ajax.loadThemes();
-    const themeSelect = dom.create({parent: pGeneral, tagName: 'select', cssClassName: 'input'});
-    (themesRes.payload || []).forEach(t => {
-        const opt = dom.create({parent: themeSelect, tagName: 'option', attr: {value: t}, text: t});
-        if (t === s.theme) opt.selected = true;
-    });
-    field(pGeneral, lang.t('theme'), themeSelect);
 
     const baseURL = field(pGeneral, lang.t('baseURL'), dom.create({
         tagName: 'input', type: 'text', cssClassName: 'input', attr: {value: s.baseURL || ''},
@@ -107,14 +103,75 @@ export const openSettingsModal = async () => {
         parent: adminWrap, tagName: 'input', type: 'checkbox', attr: s.showAdminLink !== false ? {checked: 'checked'} : {},
     }), lang.t('showAdminLink'));
 
+    // Newsletter-Float global aktivieren (auf allen Seiten, außer pro Seite deaktiviert)
+    const nlFloatWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
+    const nlFloatEnabled = makeSwitch(dom.create({
+        parent: nlFloatWrap, tagName: 'input', type: 'checkbox', attr: s.newsletterFloat?.enabled === true ? {checked: 'checked'} : {},
+    }), lang.t('newsletterFloatEnable'));
+
     const ssgDeb = field(pGeneral, lang.t('ssgDebounce'), dom.create({
         tagName: 'input', type: 'number', cssClassName: 'input',
         attr: {value: String(s.ssgDebounceMs || 5000), min: '500', step: '500'},
     }));
 
-    const adminEmail = field(pGeneral, 'Admin E-Mail', dom.create({
+    const adminEmail = field(pGeneral, 'Admin E-Mail (Login-Link)', dom.create({
         tagName: 'input', type: 'email', cssClassName: 'input', attr: {value: s.adminEmail || ''},
     }));
+
+    const loginLinkMins = field(pGeneral, 'Loginlink gültig (Minuten)', dom.create({
+        tagName: 'input', type: 'number', cssClassName: 'input',
+        attr: {value: String(s.loginLinkValidityMinutes || 10), min: '1', max: '1440', step: '1'},
+    }));
+
+    // ---------- Tab: Sprachen ----------
+    // Switches: Autokorrektur (KI) + jede zusätzliche Sprache. Default-Sprache (de) ist immer aktiv.
+    const pLangs = panels.languages;
+    const curLangs = Array.isArray(s.languages) ? s.languages : ['de'];
+    const curDefault = s.defaultLanguage || 'de';
+    const spellCheckSwitch = makeSwitch(dom.create({
+        parent: dom.create({parent: pLangs, cssClassName: 'form-field settings-field'}), tagName: 'input', type: 'checkbox',
+        attr: s.llm?.spellcheck ? {checked: 'checked'} : {},
+    }), lang.t('autocorrectKI'));
+    const langSwitches = {};
+    for (const code of ['en', 'nl', 'fr', 'es']) {
+        const wrap = dom.create({parent: pLangs, cssClassName: 'form-field settings-field'});
+        langSwitches[code] = makeSwitch(dom.create({
+            parent: wrap, tagName: 'input', type: 'checkbox',
+            attr: curLangs.includes(code) && code !== curDefault ? {checked: 'checked'} : {},
+        }), lang.t('lang_' + code));
+    }
+
+    // ---------- Tab: Layout ----------
+    // Auswahl mit Titel, Beschreibung, Screenshot (layouts/<name>/screenshots/) und Metadaten aus layout.json
+    const pLayout = panels.layout;
+    const layoutsRes = await ajax.loadLayouts();
+    const layoutsList = layoutsRes.payload || [];
+    const activeLayout = layoutsRes.active || s.layout || 'classic';
+    const layoutGrid = dom.create({parent: pLayout, cssClassName: 'layout-grid'});
+    for (const l of layoutsList) {
+        const card = dom.create({parent: layoutGrid, cssClassName: 'layout-card' + (l.name === activeLayout ? ' active' : '')});
+        const shot = (l.screenshots || [])[0];
+        if (shot) {
+            dom.create({parent: card, tagName: 'img', cssClassName: 'layout-shot', attr: {src: shot, alt: l.title || l.name, loading: 'lazy'}});
+        } else {
+            dom.create({parent: card, cssClassName: 'layout-shot layout-shot-empty', text: '…'});
+        }
+        dom.create({parent: card, tagName: 'h4', cssClassName: 'layout-title', text: l.title || l.name});
+        if (l.description) dom.create({parent: card, tagName: 'p', cssClassName: 'layout-desc', text: l.description});
+        const meta = [];
+        if (l.createdAt) meta.push('erstellt ' + new Date(l.createdAt).toLocaleDateString('de-DE'));
+        if (l.changedAt) meta.push('geändert ' + new Date(l.changedAt).toLocaleDateString('de-DE'));
+        if (meta.length) dom.create({parent: card, tagName: 'p', cssClassName: 'layout-meta', text: meta.join(' · ')});
+        if (l.name === activeLayout) {
+            dom.create({parent: card, tagName: 'span', cssClassName: 'layout-active-badge', text: lang.t('layoutActive')});
+        } else {
+            dom.create({
+                parent: card, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm btn-primary',
+                text: lang.t('layoutActivate'),
+                listeners: {click: async () => { await ajax.selectLayout(l.name); location.reload(); }},
+            });
+        }
+    }
 
     // ---------- Tab: Grafiken ----------
     // Vier globale Bilder: Icon (Favicon), Hintergrund (mit Switch), Titel-Grafik (Header), Footer-Grafik.
@@ -189,10 +246,98 @@ export const openSettingsModal = async () => {
     dom.create({parent: pNewsletter, cssClassName: 'form-hint', text: lang.t('newsletterReplyToHint')});
 
     // ---------- Tab: KI (LLM) ----------
+    // Provider + Modelle kommen serverseitig aus lib/llm.js (PROVIDERS) – Selects, Modell hängt vom Provider ab
     const pLLM = panels.llm;
-    const llmProvider = field(pLLM, 'Provider', dom.create({tagName: 'input', cssClassName: 'input', attr: {value: s.llm?.provider || '', placeholder: 'mistral, openai, ...'}}));
-    const llmModel = field(pLLM, 'Model', dom.create({tagName: 'input', cssClassName: 'input', attr: {value: s.llm?.model || ''}}));
+    const providersRes = await ajax.loadLLMProviders();
+    const providers = providersRes.payload || [];
+    const curProvider = providers.some(p => p.id === s.llm?.provider) ? s.llm.provider : 'none';
+
+    const llmProvider = field(pLLM, 'Provider', dom.create({tagName: 'select', cssClassName: 'input'}));
+    providers.forEach(p => {
+        const opt = dom.create({parent: llmProvider, tagName: 'option', attr: {value: p.id}, text: p.label});
+        if (p.id === curProvider) opt.selected = true;
+    });
+
+    const llmModel = field(pLLM, 'Modell', dom.create({tagName: 'select', cssClassName: 'input'}));
+    const fillModels = (providerID) => {
+        llmModel.innerHTML = '';
+        const prov = providers.find(p => p.id === providerID) || {models: []};
+        if (!prov.models.length) {
+            dom.create({parent: llmModel, tagName: 'option', attr: {value: ''}, text: '–'});
+            llmModel.disabled = true;
+            return;
+        }
+        llmModel.disabled = false;
+        prov.models.forEach(m => {
+            const opt = dom.create({parent: llmModel, tagName: 'option', attr: {value: m.id}, text: m.label});
+            if (m.id === s.llm?.model) opt.selected = true;
+        });
+        if (![...llmModel.options].some(o => o.selected)) llmModel.selectedIndex = 0;
+    };
+    fillModels(curProvider);
+    llmProvider.addEventListener('change', () => fillModels(llmProvider.value));
+
     const llmKey = field(pLLM, 'API Key', dom.create({tagName: 'input', type: 'password', cssClassName: 'input', attr: {placeholder: s.llm?.apiKey === '***' ? '***' : ''}}));
+
+    // ---------- Tab: Maus (Mauseffekt / Cursor-Trail) ----------
+    const pMouse = panels.mouse;
+    const mf = s.mouseFx || {};
+
+    // Range-Feld mit Live-Wertanzeige
+    const rangeField = (parent, label, min, max, step, value, unit) => {
+        const wrap = dom.create({parent, cssClassName: 'form-field settings-field'});
+        dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: label});
+        const row = dom.create({parent: wrap, cssClassName: 'range-row'});
+        const input = dom.create({parent: row, tagName: 'input', type: 'range', cssClassName: 'input-range', attr: {min: String(min), max: String(max), step: String(step), value: String(value)}});
+        const val = dom.create({parent: row, tagName: 'span', cssClassName: 'range-value', text: value + unit});
+        input.addEventListener('input', () => { val.textContent = input.value + unit; });
+        return input;
+    };
+
+    // Ein/Aus für den gesamten Mauseffekt
+    const mouseEnabledWrap = dom.create({parent: pMouse, cssClassName: 'form-field settings-field'});
+    const mouseEnabled = makeSwitch(dom.create({
+        parent: mouseEnabledWrap, tagName: 'input', type: 'checkbox', attr: mf.enabled ? {checked: 'checked'} : {},
+    }), 'Mauseffekte aktivieren');
+
+    // Bild-Auswahl: 3 vordefinierte Motive + eigenes Bild aus der Medienverwaltung
+    const curImg = typeof mf.image === 'string' ? mf.image : 'rainbow';
+    const imgIsCustom = curImg.startsWith('media:');
+    const mouseImageSel = field(pMouse, 'Bild', dom.create({tagName: 'select', cssClassName: 'input'}));
+    const selImgVal = imgIsCustom ? 'custom' : curImg;
+    for (const [val, label] of [['rainbow', '🌈 Regenbogen'], ['stars', '⭐ Sterne'], ['clouds', '☁️ Wolken'], ['custom', 'Eigenes Bild…']]) {
+        const opt = dom.create({parent: mouseImageSel, tagName: 'option', attr: {value: val}, text: label});
+        if (val === selImgVal) opt.selected = true;
+    }
+    const mousePickWrap = dom.create({parent: pMouse, cssClassName: imgIsCustom ? '' : 'hidden'});
+    const mousePick = mediaPickField(mousePickWrap, 'Eigenes Bild', imgIsCustom ? curImg.slice(6) : null, mediaList);
+    mouseImageSel.addEventListener('change', () => mousePickWrap.classList.toggle('hidden', mouseImageSel.value !== 'custom'));
+
+    // Verhalten: Stehenbleiben / Fallen / Aufsteigen / Glitzern
+    const mouseBehavior = field(pMouse, 'Verhalten', dom.create({tagName: 'select', cssClassName: 'input'}));
+    for (const [val, label] of [['stand', 'Stehenbleiben'], ['fall', 'Fallen'], ['rise', 'Aufsteigen'], ['glitter', 'Glitzern']]) {
+        const opt = dom.create({parent: mouseBehavior, tagName: 'option', attr: {value: val}, text: label});
+        if (val === (mf.behavior || 'stand')) opt.selected = true;
+    }
+
+    // Wie oft gespawnt wird (Abstand in px)
+    const mouseSpawn = rangeField(pMouse, 'Spawn-Abstand (px)', 5, 200, 5, mf.spawnDistance ?? 40, ' px');
+
+    // Verbindungslinie vom letzten zum aktuellen Spawnpunkt
+    const mouseLineWrap = dom.create({parent: pMouse, cssClassName: 'form-field settings-field'});
+    const mouseLine = makeSwitch(dom.create({
+        parent: mouseLineWrap, tagName: 'input', type: 'checkbox', attr: mf.drawLine ? {checked: 'checked'} : {},
+    }), 'Verbindungslinie zwischen Spawns zeichnen');
+
+    // Jitter: Position, Winkel, Opacity, Größe
+    const mouseJitPos = rangeField(pMouse, 'Jitter Position (px)', 0, 100, 5, mf.jitterPosition ?? 0, ' px');
+    const mouseJitRot = rangeField(pMouse, 'Jitter Winkel (°)', 0, 180, 5, mf.jitterRotation ?? 0, '°');
+    const mouseJitOpa = rangeField(pMouse, 'Jitter Deckkraft (%)', 0, 100, 5, mf.jitterOpacity ?? 0, ' %');
+    const mouseJitSize = rangeField(pMouse, 'Jitter Größe (%)', 0, 100, 5, mf.jitterSize ?? 0, ' %');
+
+    // Fade: Delay + Dauer
+    const mouseFadeDelay = rangeField(pMouse, 'Fade-Verzögerung (ms)', 0, 3000, 50, mf.fadeDelay ?? 0, ' ms');
+    const mouseFadeDur = rangeField(pMouse, 'Fade-Dauer (ms)', 100, 5000, 50, mf.fadeDuration ?? 800, ' ms');
 
     // ---------- Speichern ----------
     const actions = dom.create({parent: footer, cssClassName: 'form-actions'});
@@ -203,12 +348,12 @@ export const openSettingsModal = async () => {
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        await ajax.saveSetting('theme', themeSelect.value);
-        if (themeSelect.value !== s.theme) await ajax.selectTheme(themeSelect.value);
         await ajax.saveSetting('baseURL', baseURL.value);
         await ajax.saveSetting('showAdminLink', showAdmin.checked);
+        await ajax.saveSetting('newsletterFloat', {enabled: nlFloatEnabled.checked});
         await ajax.saveSetting('ssgDebounceMs', parseInt(ssgDeb.value, 10) || 5000);
-        await ajax.saveSetting('adminEmail', adminEmail.value);
+        await ajax.saveSetting('adminEmail', adminEmail.value.trim());
+        await ajax.saveSetting('loginLinkValidityMinutes', Math.max(1, parseInt(loginLinkMins.value, 10) || 10));
         await ajax.saveSetting('siteIcon', siteIconPick.getID());
         await ajax.saveSetting('backgroundImage', bgPick.getID());
         await ajax.saveSetting('backgroundImageEnabled', bgEnabled.checked);
@@ -219,11 +364,34 @@ export const openSettingsModal = async () => {
         await ajax.saveSetting('smtpUser', smtpUser.value);
         if (smtpPass.value && smtpPass.value !== '***') await ajax.saveSetting('smtpPass', smtpPass.value);
         await ajax.saveSetting('newsletterReplyTo', nlReplyTo.value.trim());
-        await ajax.saveSetting('llm', {
-            ...(s.llm || {}),
+        // Sprachen: Default-Sprache zuerst, dann die aktivierten Switches in fester Reihenfolge
+        const activeLangs = [curDefault, ...['en', 'nl', 'fr', 'es'].filter(c => langSwitches[c].checked && c !== curDefault)];
+        await ajax.saveSetting('languages', activeLangs);
+        // API-Key nur mitsenden, wenn ein neuer Wert eingegeben wurde – bei leerem Feld
+        // behält der Server den gespeicherten Key (serverseitiges Merge in /api/saveSettings)
+        const llmUpdate = {
             provider: llmProvider.value,
-            model: llmModel.value,
-            apiKey: llmKey.value && llmKey.value !== '***' ? llmKey.value : (s.llm?.apiKey === '***' ? undefined : llmKey.value),
+            model: llmProvider.value === 'none' ? '' : llmModel.value,
+            spellcheck: spellCheckSwitch.checked,
+        };
+        if (llmKey.value && llmKey.value !== '***') llmUpdate.apiKey = llmKey.value;
+        await ajax.saveSetting('llm', llmUpdate);
+        // Mauseffekt: komplettes Objekt schicken (Server merged mit bestehendem Stand)
+        const mouseImg = mouseImageSel.value === 'custom'
+            ? (mousePick.getID() ? 'media:' + mousePick.getID() : 'rainbow')
+            : mouseImageSel.value;
+        await ajax.saveSetting('mouseFx', {
+            enabled: mouseEnabled.checked,
+            image: mouseImg,
+            behavior: mouseBehavior.value,
+            spawnDistance: parseInt(mouseSpawn.value, 10) || 40,
+            drawLine: mouseLine.checked,
+            jitterPosition: parseInt(mouseJitPos.value, 10) || 0,
+            jitterRotation: parseInt(mouseJitRot.value, 10) || 0,
+            jitterOpacity: parseInt(mouseJitOpa.value, 10) || 0,
+            jitterSize: parseInt(mouseJitSize.value, 10) || 0,
+            fadeDelay: parseInt(mouseFadeDelay.value, 10) || 0,
+            fadeDuration: parseInt(mouseFadeDur.value, 10) || 800,
         });
         alert(lang.t('saved'));
     });

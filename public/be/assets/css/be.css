@@ -22,7 +22,8 @@
 }
 body {
     margin: 0;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    /* Layout-Schriften übernehmen: --font-body/--font-heading kommen aus theme-variants.css + Layout-CSS */
+    font-family: var(--font-body, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--color-text);
     background: var(--color-bg);
     line-height: 1.6;
@@ -502,6 +503,7 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .image-preview-thumb:empty { display: none; }
 .media-picker-thumb.selected { outline: 2px solid var(--color-primary); }
 .form-error { color: var(--color-danger); font-size: 0.85rem; }
+.form-success { color: var(--color-success, #2e7d32); font-size: 0.85rem; }
 .hidden { display: none !important; }
 
 /* ---------- Buttons ---------- */
@@ -715,6 +717,43 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .structure-row:hover .structure-actions { opacity: 1; }
 .btn-icon { min-width: 1.6rem; padding: 0.15rem 0.3rem; font-size: 0.8rem; line-height: 1.2; }
 .structure-children { margin-left: 1rem; }
+/* Modal „Funktionsseiten“ (Systemseiten) */
+.system-pages-hint { margin-bottom: 0.8rem; font-size: 0.88rem; color: var(--color-muted, #6b7280); }
+.system-pages-list { display: flex; flex-direction: column; gap: 0.5rem; }
+.system-page-card {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    flex-wrap: wrap;
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--color-border, #e2e8f0);
+    border-radius: var(--radius);
+    background: #f8fafc;
+}
+.system-page-head { display: flex; align-items: center; gap: 0.5rem; flex: 1; min-width: 12rem; }
+.system-page-title { font-weight: 600; }
+.system-page-route { font-family: monospace; font-size: 0.82rem; color: var(--color-muted, #6b7280); }
+.system-page-actions { display: flex; gap: 0.4rem; margin-left: auto; }
+/* Hinweis-Banner auf Funktionsseiten im Editor */
+.system-page-banner {
+    margin-top: 0.4rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: var(--radius);
+    background: #fff7e0;
+    border: 1px solid #f0d878;
+    color: #7a5d00;
+    font-size: 0.82rem;
+}
+/* Auf/Zu-Toggle für Knoten mit Kindern */
+.structure-toggle {
+    width: 1.2rem; height: 1.2rem; flex-shrink: 0;
+    border: none; background: none; cursor: pointer;
+    color: var(--color-muted); font-size: 0.7rem; line-height: 1;
+    padding: 0; text-align: center;
+    transition: transform 0.15s;
+}
+.structure-toggle.open { transform: rotate(0deg); }
+.structure-toggle:hover { color: var(--color-primary); }
 
 /* ---------- Medien-Grid ---------- */
 .media-layout { display: grid; grid-template-columns: 280px 1fr; gap: 1.5rem; }
@@ -1229,3 +1268,33 @@ body[data-thumb-bg="white"] .wm-upload-thumb { background: #fff !important; }
 }
 .media-pick-thumb:empty { display: none; }
 .media-pick-thumb-img { max-width: 100%; max-height: 100%; object-fit: cover; }
+
+/* ---------- Settings-Tab: Layout-Auswahl ---------- */
+.layout-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 1rem; }
+.layout-card { border: 1px solid var(--color-border); border-radius: var(--radius); padding: 0.75rem; background: var(--color-surface); display: flex; flex-direction: column; gap: 0.4rem; }
+.layout-card.active { border-color: var(--color-primary); box-shadow: var(--shadow); }
+.layout-shot { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: var(--radius); background: var(--color-bg); }
+.layout-shot-empty { display: flex; align-items: center; justify-content: center; color: var(--color-muted); font-size: 2rem; border: 1px dashed var(--color-border); }
+.layout-title { margin: 0; font-size: 1rem; }
+.layout-desc { margin: 0; font-size: 0.82rem; color: var(--color-muted); flex: 1; }
+.layout-meta { margin: 0; font-size: 0.72rem; color: var(--color-muted); }
+.layout-active-badge { align-self: flex-start; font-size: 0.75rem; font-weight: 600; color: var(--color-on-primary); background: var(--color-primary); border-radius: var(--radius); padding: 0.15rem 0.5rem; }
+
+/* ---------- Sprach-Tools an Textfeldern (Übersetzen-Button + Badges) ---------- */
+.lang-host { position: relative; }
+.lang-tools { position: absolute; top: 2px; right: 2px; display: flex; align-items: center; gap: 3px; z-index: 6; }
+.lang-badges { display: flex; gap: 2px; }
+.lang-badge { font-size: 0.58rem; line-height: 1; padding: 2px 3px; border: none; border-radius: 3px; cursor: pointer; color: #fff; font-weight: 600; }
+.lang-badge.ok { background: #2e7d32; }
+.lang-badge.missing { background: #c0392b; }
+.lang-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
+.lang-original { border: 1px solid var(--color-border); border-radius: var(--radius); padding: 0.5rem 0.75rem; background: var(--color-surface); color: var(--color-muted); font-size: 0.85rem; max-height: 8rem; overflow: auto; }
+.lang-textarea { width: 100%; font-family: inherit; margin-top: 0.5rem; }
+.lang-block { margin-top: 0.9rem; border-top: 1px solid var(--color-border); padding-top: 0.6rem; }
+.lang-block-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.3rem; }
+.form-hint { font-size: 0.78rem; color: var(--color-muted); margin: 0.4rem 0 0; }
+
+/* ---------- Settings: Maus-Tab (Range-Felder) ---------- */
+.range-row { display: flex; align-items: center; gap: 0.6rem; }
+.input-range { flex: 1; accent-color: var(--color-primary); }
+.range-value { min-width: 4.5rem; text-align: right; font-size: 0.85rem; color: var(--color-muted); font-variant-numeric: tabular-nums; }

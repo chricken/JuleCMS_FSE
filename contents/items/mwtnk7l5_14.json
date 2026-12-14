@@ -1,7 +1,7 @@
 {
   "title": "Spritzer",
   "type": "textImageBottom",
-  "content": "Einige Spritzer auf einer Leinwand spritzen herum",
+  "content": "Einige Spritzer auf einer Leinwand spritzen herum. Könnte Blut sein, ist es aber nicht.",
   "links": [],
   "visible": true,
   "images": [
@@ -22,5 +22,9 @@
   "layout": "",
   "id": "mwtnk7l5_14",
   "crDate": 1795461738089,
-  "chDate": 1796195455149
+  "chDate": 1796970799309,
+  "content_en": "A few splashes on a canvas are splattering around. Could be blood, but it isn't.",
+  "content_nl": "Een paar spatten op een doek spatten rond. Het zou bloed kunnen zijn, maar dat is het niet.",
+  "title_en": "Spatter",
+  "title_nl": "Spritzer"
 }

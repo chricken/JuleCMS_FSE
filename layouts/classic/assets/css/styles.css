@@ -1,0 +1,6 @@
+/* Classic Layout – importiert Basis + alle Farbschemata (Umschaltung via data-color-scheme) */
+@import url('/assets/css/base.css');
+@import url('/assets/css/theme-variants.css');
+
+/* Day-spezifische Ergänzungen (dezente Akzente) */
+.site-header { background: var(--color-bg); }

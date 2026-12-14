@@ -1,0 +1,180 @@
+/* Sidebar Theme – Menü links (Desktop), Hamburger/Off-canvas (Mobil),
+   Kopf-/Footer-Bild als fixed Randbänder mit Fadeout in die Hintergrundfarbe. */
+@import url('/assets/css/base.css');
+@import url('/assets/css/theme-variants.css');
+
+/* Eigene Schrift: Flavors (Google Fonts, lokal gehostet in assets/fonts/) für Überschriften */
+@font-face {
+    font-family: 'Flavors';
+    src: url('/layouts/sidebar/assets/fonts/flavors-latin.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Flavors';
+    src: url('/layouts/sidebar/assets/fonts/flavors-latin-ext.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Fließschrift: Lato (Google Fonts, lokal gehostet in assets/fonts/) */
+@font-face {
+    font-family: 'Lato';
+    src: url('/layouts/sidebar/assets/fonts/lato-400-latin.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Lato';
+    src: url('/layouts/sidebar/assets/fonts/lato-400-latin-ext.woff2') format('woff2');
+    font-weight: 400; font-style: normal; font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Lato';
+    src: url('/layouts/sidebar/assets/fonts/lato-700-latin.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Lato';
+    src: url('/layouts/sidebar/assets/fonts/lato-700-latin-ext.woff2') format('woff2');
+    font-weight: 700; font-style: normal; font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Lato';
+    src: url('/layouts/sidebar/assets/fonts/lato-400i-latin.woff2') format('woff2');
+    font-weight: 400; font-style: italic; font-display: swap;
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: 'Lato';
+    src: url('/layouts/sidebar/assets/fonts/lato-400i-latin-ext.woff2') format('woff2');
+    font-weight: 400; font-style: italic; font-display: swap;
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* Seitenmenü-Layout: Flavors für Überschriften, Lato für Fließtext */
+body[data-layout="sidebar"] {
+    --font-heading: 'Flavors', var(--font-body);
+    --font-body: 'Lato', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+
+/* ---------- Desktop (≥ 900px): Menü als linke Sidebar ---------- */
+@media (min-width: 900px) {
+    body {
+        display: grid;
+        grid-template-columns: 280px minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        min-height: 100vh;
+    }
+
+    /* Header wird zur Sidebar: Seitentitel oben, Menü darunter, Controls unten */
+    .site-header {
+        grid-column: 1;
+        grid-row: 1 / 3;
+        position: sticky;
+        top: 0;
+        align-self: start;
+        height: 100vh;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 1.25rem;
+        padding: 1.5rem 1.25rem;
+        border-bottom: none;
+        border-right: 1px solid var(--color-border);
+        background: transparent; /* Randband scheint durch */
+        overflow-y: auto;
+    }
+    /* Inline-Bilder im Header/Footer ausblenden – Desktop nutzt die Randbänder */
+    .site-header .site-header-img,
+    .site-footer .site-footer-img { display: none; }
+
+    .main-nav {
+        flex: none;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.75rem;
+    }
+    .main-nav ul {
+        flex-direction: column;
+        align-items: flex-start;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+        width: 100%;
+    }
+    .main-nav .nav-level-0 ul { border-left: 1px solid var(--color-border); padding-left: 0.9rem; margin-left: 0.2rem; }
+
+    .header-controls {
+        margin-left: 0;
+        margin-top: auto; /* nach unten gedrückt */
+        align-items: flex-start;
+    }
+
+    .site-main { grid-column: 2; max-width: none; margin: 0; width: 100%; }
+    .site-footer { grid-column: 2; text-align: left; }
+
+    /* ---------- Kopf-/Footer-Bild als fixed Randbänder mit Fadeout ---------- */
+    .site-bg-top,
+    .site-bg-bottom {
+        display: block;
+        position: fixed;
+        left: 0; right: 0;
+        height: 24vh;
+        min-height: 120px;
+        max-height: 260px;
+        z-index: -1; /* über der Body-Hintergrundfarbe, unter dem Content */
+        pointer-events: none;
+        background-size: cover;
+        background-position: center;
+    }
+    /* Fadeout in die Hintergrundfarbe via CSS-Gradient über dem Bild */
+    .site-bg-top {
+        top: 0;
+        background-image:
+            linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
+            var(--bg-img);
+    }
+    .site-bg-bottom {
+        bottom: 0;
+        background-image:
+            linear-gradient(to top, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
+            var(--bg-img);
+    }
+}
+
+/* ---------- Mobil (< 900px): Hamburger öffnet Off-canvas-Menü ---------- */
+@media (max-width: 899.98px) {
+    /* Menü-Panel: fast die ganze Seite, von links eingeschoben */
+    .main-nav ul.nav-level-0 {
+        display: flex !important; /* base blendet ul auf Mobil aus – hier immer ein */
+        position: fixed;
+        top: 0; left: 0; bottom: 0;
+        width: 88vw;
+        max-width: 420px;
+        z-index: 60;
+        flex-direction: column;
+        align-items: flex-start;
+        flex-wrap: nowrap;
+        gap: 0.6rem;
+        margin: 0;
+        padding: 4.5rem 1.5rem 1.5rem;
+        background: var(--color-bg);
+        box-shadow: var(--shadow);
+        overflow-y: auto;
+        transform: translateX(-105%);
+        transition: transform 0.25s ease;
+    }
+    .main-nav.open ul.nav-level-0 { transform: translateX(0); }
+    /* Zweite und tiefere Ebenen im Off-canvas-Panel */
+    .main-nav ul.nav-level-0 ul {
+        display: flex !important;
+        flex-direction: column;
+        gap: 0.4rem;
+        padding-left: 0.9rem;
+    }
+    /* Hamburger bleibt über dem Panel klickbar (zum Schließen) */
+    .main-nav .nav-toggle { position: relative; z-index: 70; }
+}

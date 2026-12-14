@@ -13,10 +13,11 @@
       ],
       "children": [
         "mwosueqn_0",
-        "mwov6otp_0",
         "mwovp7sl_2",
         "mwvpc7hp_0",
-        "page404"
+        "page404",
+        "pageSubscribe",
+        "pageUnsubscribe"
       ],
       "description": "",
       "previewImage": "",
@@ -31,7 +32,7 @@
       "ogImage": "",
       "id": "root",
       "crDate": 1795168043162,
-      "chDate": 1796195549216
+      "chDate": 1797231586880
     },
     {
       "title": "Testseite",
@@ -41,11 +42,14 @@
       "password": null,
       "content": [
         "mx3mcp4h_0",
+        "mxkwc31i_0",
         "mwovbqvt_1",
         "mwymvy9s_0",
         "mx3nb6v1_3"
       ],
-      "children": [],
+      "children": [
+        "mwto0wnm_4"
+      ],
       "description": "",
       "previewImage": "",
       "metaTitle": "",
@@ -56,7 +60,8 @@
       "ogImage": "",
       "id": "mwosueqn_0",
       "crDate": 1795168281119,
-      "chDate": 1796195549216
+      "chDate": 1797231586880,
+      "newsletterFloatDisabled": true
     },
     {
       "title": "Schöne Seite",
@@ -71,7 +76,9 @@
         "mx3n7098_0",
         "mwtnojva_24",
         "mwtngi1x_12",
-        "mwtngpk2_13"
+        "mwtngpk2_13",
+        "mxmx4i7d_1",
+        "mxmx3zzh_0"
       ],
       "children": [],
       "description": "",
@@ -84,7 +91,7 @@
       "ogImage": "",
       "id": "mwov6otp_0",
       "crDate": 1795172213293,
-      "chDate": 1796195549216
+      "chDate": 1797231586880
     },
     {
       "title": "Newsletter",
@@ -96,9 +103,7 @@
         "mwvp8t4g_0",
         "mwx5zwv2_20"
       ],
-      "children": [
-        "mwto0wnm_4"
-      ],
+      "children": [],
       "description": "",
       "previewImage": "",
       "metaTitle": "",
@@ -109,7 +114,7 @@
       "ogImage": "",
       "id": "mwovp7sl_2",
       "crDate": 1795173077685,
-      "chDate": 1796195549216
+      "chDate": 1797231586880
     },
     {
       "title": "Neue Seite",
@@ -131,7 +136,7 @@
       "ogImage": "",
       "id": "mwto0wnm_4",
       "crDate": 1795462517074,
-      "chDate": 1796195549216
+      "chDate": 1797231586880
     },
     {
       "title": "Eine Galerie",
@@ -142,7 +147,9 @@
       "content": [
         "mwx4u5yv_2"
       ],
-      "children": [],
+      "children": [
+        "mwov6otp_0"
+      ],
       "description": "",
       "previewImage": "",
       "metaTitle": "",
@@ -153,7 +160,7 @@
       "ogImage": "",
       "id": "mwvpc7hp_0",
       "crDate": 1795585656301,
-      "chDate": 1796195549216
+      "chDate": 1797231586880
     },
     {
       "title": "404",
@@ -163,8 +170,7 @@
       "password": null,
       "content": [
         "mwyldjy7_0",
-        "mwyldjyb_1",
-        "mwylowto_0"
+        "mwyldjyb_1"
       ],
       "children": [],
       "description": "",
@@ -175,10 +181,56 @@
       "ogTitle": "",
       "ogDescription": "",
       "ogImage": "",
-      "is404": true,
       "id": "page404",
       "crDate": 1795760399166,
-      "chDate": 1796195549216
+      "chDate": 1797231586880,
+      "system": "404"
+    },
+    {
+      "title": "Newsletter-Anmeldung bestätigt",
+      "slug": "subscribe",
+      "visible": false,
+      "menuVisible": false,
+      "password": null,
+      "content": [
+        "mxmv8xez_0"
+      ],
+      "children": [],
+      "description": "",
+      "previewImage": "",
+      "metaTitle": "",
+      "metaDescription": "",
+      "metaKeywords": [],
+      "ogTitle": "",
+      "ogDescription": "",
+      "ogImage": "",
+      "system": "subscribe",
+      "id": "pageSubscribe",
+      "crDate": 1797228167723,
+      "chDate": 1797231586880
+    },
+    {
+      "title": "Newsletter-Abmeldung bestätigt",
+      "slug": "unsubscribe",
+      "visible": false,
+      "menuVisible": false,
+      "password": null,
+      "content": [
+        "mxmv8xf0_1"
+      ],
+      "children": [],
+      "description": "",
+      "previewImage": "",
+      "metaTitle": "",
+      "metaDescription": "",
+      "metaKeywords": [],
+      "ogTitle": "",
+      "ogDescription": "",
+      "ogImage": "",
+      "system": "unsubscribe",
+      "id": "pageUnsubscribe",
+      "crDate": 1797228167724,
+      "chDate": 1797231586880
     }
   ]
 }

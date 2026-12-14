@@ -21,7 +21,7 @@ class Page {
         ogTitle = '',
         ogDescription = '',
         ogImage = '',
-        is404 = false,          // 404-Fehlerseite (wird als 404.html in den SSG-Cache geschrieben)
+        system = null,          // Funktionsseite: '404' | 'subscribe' | 'unsubscribe' (feste Route, nicht im Menü)
         crDate = null,
         chDate = null,
     } = {}) {
@@ -31,7 +31,7 @@ class Page {
             metaTitle, metaDescription, metaKeywords,
             ogTitle, ogDescription, ogImage,
         });
-        if (is404) this.is404 = true;
+        if (system) this.system = system;
         this.id = id || helpers.createID();
         this.crDate = crDate || Date.now();
         this.chDate = chDate || Date.now();
