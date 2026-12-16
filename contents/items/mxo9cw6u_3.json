@@ -2,43 +2,45 @@
   "title": "",
   "type": "gallery",
   "content": "",
+  "linkUrl": "",
   "links": [],
   "visible": true,
   "images": [
-    "mwymw9bh_1",
-    "mwymx1r4_2"
+    "mwtnek93_3",
+    "mwtnepsx_5",
+    "mwtnepsy_6"
   ],
   "tags": [],
   "children": [],
   "settings": {
-    "columns": 4,
-    "rowHeight": 300,
+    "columns": 3,
+    "rowHeight": 200,
     "template": "equal"
   },
   "layout": "",
-  "id": "mwymvy9s_0",
-  "crDate": 1795762937152,
-  "chDate": 1795763476654,
+  "id": "mxo9cw6u_3",
+  "crDate": 1797312333558,
+  "chDate": 1797313859675,
   "cells": [
     {
-      "imageIndex": null,
-      "col": 0,
-      "row": 1,
-      "colSpan": 1,
+      "imageIndex": 1,
+      "col": 1,
+      "row": 0,
+      "colSpan": 2,
       "rowSpan": 1
     },
     {
       "imageIndex": 0,
       "col": 0,
       "row": 0,
-      "colSpan": 2,
-      "rowSpan": 1
+      "colSpan": 1,
+      "rowSpan": 2
     },
     {
-      "imageIndex": 1,
+      "imageIndex": 2,
       "col": 1,
       "row": 1,
-      "colSpan": 1,
+      "colSpan": 2,
       "rowSpan": 1
     }
   ]

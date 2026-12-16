@@ -1,0 +1,71 @@
+{
+  "title": "",
+  "type": "gallery",
+  "content": "",
+  "linkUrl": "",
+  "links": [],
+  "visible": true,
+  "images": [
+    "mwtnxmg6_1",
+    "mwtnxnt8_2",
+    "mwtnxq8h_3",
+    "mwx4ufay_3",
+    "mwx4uylg_12",
+    "mwx4usen_11"
+  ],
+  "tags": [],
+  "children": [],
+  "settings": {
+    "columns": 6,
+    "rowHeight": 200,
+    "template": "equal"
+  },
+  "layout": "",
+  "id": "mxo9e32b_4",
+  "crDate": 1797312389123,
+  "chDate": 1797313890320,
+  "cells": [
+    {
+      "imageIndex": 1,
+      "col": 1,
+      "row": 0,
+      "colSpan": 2,
+      "rowSpan": 1
+    },
+    {
+      "imageIndex": 4,
+      "col": 4,
+      "row": 0,
+      "colSpan": 2,
+      "rowSpan": 1
+    },
+    {
+      "imageIndex": 2,
+      "col": 1,
+      "row": 1,
+      "colSpan": 2,
+      "rowSpan": 1
+    },
+    {
+      "imageIndex": 3,
+      "col": 3,
+      "row": 0,
+      "colSpan": 1,
+      "rowSpan": 2
+    },
+    {
+      "imageIndex": 0,
+      "col": 0,
+      "row": 0,
+      "colSpan": 1,
+      "rowSpan": 2
+    },
+    {
+      "imageIndex": 5,
+      "col": 4,
+      "row": 1,
+      "colSpan": 2,
+      "rowSpan": 1
+    }
+  ]
+}

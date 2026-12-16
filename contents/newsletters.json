@@ -124,13 +124,6 @@
   ],
   "recipients": [
     {
-      "email": "chrickenh@gmail.com",
-      "name": "",
-      "active": true,
-      "crDate": 1796103692236,
-      "chDate": 1796104323311
-    },
-    {
       "email": "chricken@mailbox.org",
       "name": "",
       "active": true,
@@ -152,19 +145,18 @@
       "crDate": 1797228325794
     },
     {
-      "email": "float3@test.org",
-      "name": "",
-      "message": "",
-      "active": false,
-      "crDate": 1797231488192,
-      "chDate": 1797232130061
-    },
-    {
       "email": "post@juliareyelt-testumgebung.de",
       "name": "Test mc Test",
       "message": "",
       "active": true,
       "crDate": 1797232101988
+    },
+    {
+      "email": "chrickenh@gmail.com",
+      "name": "",
+      "message": "",
+      "active": true,
+      "crDate": 1797401781027
     }
   ]
 }

@@ -163,15 +163,16 @@ const init = async () => {
 };
 
 const boot = async () => {
-    // Struktur + Block-Typen laden
-    const [structureRes, blockTypesRes] = await Promise.all([
+    // Struktur + Block-Typen + Settings laden (Settings für globale Grafiken im Editor: Header/Footer-Bild etc.)
+    const [structureRes, blockTypesRes, settingsRes] = await Promise.all([
         ajax.loadStructure(),
         ajax.loadBlockTypes(),
+        ajax.loadSettings(),
     ]);
-    // API liefert {pages: [...]} – normalisieren
+    // API liefert {pages: [...], footerPages: [...]} – normalisieren
     const pages = Array.isArray(structureRes) ? structureRes : (structureRes.pages || []);
-    const structure = {pages};
-    window.jule = {structure, blockTypes: blockTypesRes};
+    const structure = {pages, footerPages: Array.isArray(structureRes) ? [] : (structureRes.footerPages || [])};
+    window.jule = {structure, blockTypes: blockTypesRes, settings: settingsRes.payload || {}};
 
     const {page, lang: pageLang} = resolveFromURL(structure);
     lang.currentLanguage = pageLang;

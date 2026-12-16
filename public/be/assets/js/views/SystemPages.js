@@ -3,6 +3,7 @@
 // Modal: Funktionsseiten (Systemseiten) – 404, Newsletter-Anmeldung/-Abmeldung.
 // Diese Seiten haben eine feste Route, erscheinen nicht im Menü und können nicht
 // verschoben oder gelöscht werden. Hier nur auflisten + zum Bearbeiten öffnen.
+// (Footer-Seiten werden stattdessen in der Seitenstruktur verwaltet – Structure.js)
 
 import dom from '../dom.js';
 import ajax from '../ajax.js';

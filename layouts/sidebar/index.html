@@ -14,7 +14,8 @@
         } catch(e) {}
     </script>
 </head>
-<body>
+<!-- data-layout wie im FE (render.js): Layout-CSS mit body[data-layout="…"]-Regeln (z. B. Schriften) greift auch im Editor -->
+<body data-layout="sidebar">
 <script>
     const isEdit = new URLSearchParams(location.search).get('edit') === 'true';
     if (isEdit) {

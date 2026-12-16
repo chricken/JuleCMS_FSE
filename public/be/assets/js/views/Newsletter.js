@@ -205,6 +205,33 @@ export const openNewsletterModal = async () => {
     const pUpcoming = makeTab('upcoming', 'tabUpcoming', true);
     const pArchive = makeTab('archive', 'tabArchive');
     const pRecipients = makeTab('recipients', 'tabRecipients');
+    const pSettings = makeTab('settings', 'tabSettings');
+
+    // ---------- Tab: Einstellungen ----------
+    // Antwortadresse (Reply-To) für Newsletter – vorher im Settings-Tab "Newsletter"
+    {
+        const settingsRes = await ajax.loadSettings();
+        const s = settingsRes.payload || {};
+        const wrap = dom.create({parent: pSettings, cssClassName: 'form-field settings-field', styles: {maxWidth: '480px', marginTop: '1rem'}});
+        dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('newsletterReplyTo')});
+        const input = dom.create({
+            parent: wrap, tagName: 'input', type: 'email', cssClassName: 'input',
+            attr: {value: s.newsletterReplyTo || '', placeholder: s.replyToEmail || s.adminEmail || ''},
+        });
+        dom.create({parent: wrap, cssClassName: 'form-hint', text: lang.t('newsletterReplyToHint')});
+        const saveBtn = dom.create({
+            parent: wrap, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
+            text: lang.t('saveSettings'), styles: {marginTop: '0.5rem'},
+        });
+        const status = dom.create({parent: wrap, cssClassName: 'form-hint', text: ''});
+        saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            status.textContent = '…';
+            await ajax.saveSetting('newsletterReplyTo', input.value.trim());
+            status.textContent = lang.t('settingsSaved');
+            saveBtn.disabled = false;
+        });
+    }
 
     // ---------- Tab: Empfänger ----------
     let allRecipients = [];

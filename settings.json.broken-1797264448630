@@ -1,0 +1,76 @@
+{
+  "port": 80,
+  "httpsPort": 8443,
+  "httpRedirectPort": 8443,
+  "trustProxy": false,
+  "baseURL": "https://juliareyelt-testumgebung.de",
+  "languages": [
+    "de",
+    "en",
+    "nl"
+  ],
+  "defaultLanguage": "de",
+  "showAdminLink": true,
+  "siteIcon": "mx2x86xg_0",
+  "backgroundImage": null,
+  "backgroundImageEnabled": false,
+  "headerImage": null,
+  "footerImage": null,
+  "ssgDebounceMs": 5000,
+  "loginValidityDays": 3,
+  "maxImageResolution": 2800,
+  "defaultResolutions": [
+    2200,
+    1600,
+    960,
+    600,
+    350,
+    160
+  ],
+  "watermarkResolutions": [
+    80,
+    150,
+    300,
+    600,
+    1200
+  ],
+  "defaultWatermark": null,
+  "adminEmail": "chricken@mailbox.org",
+  "senderName": "JuleCMS",
+  "replyToEmail": "",
+  "newsletterReplyTo": "noreply@juliareyelt.de",
+  "smtpHost": "smtp.mailbox.org",
+  "smtpPort": 465,Chtisdzioan
+  "smtpUser": "chricken@mailbox.org",
+  "smtpSecure": true,
+  "smtpPass": "0y!FCE-.q4te5w[Z",
+  "testMailMessage": "",
+  "llm": {
+    "provider": "mistral",
+    "model": "mistral-small-latest",
+    "spellcheck": true,
+    "apiKey": "tmbe8YTh3zqrLQEqeBjUlHZLtKA45wxQ"
+  },
+  "loginLinkValidityMinutes": 10,
+  "layout": "classic",
+  "availableLayouts": [
+    "classic",
+    "sidebar"
+  ],
+  "newsletterFloat": {
+    "enabled": true
+  },
+  "mouseFx": {
+    "enabled": true,
+    "image": "stars",
+    "behavior": "rise",
+    "spawnDistance": 25,
+    "drawLine": false,
+    "jitterPosition": 25,
+    "jitterRotation": 180,
+    "jitterOpacity": 0,
+    "jitterSize": 25,
+    "fadeDelay": 750,
+    "fadeDuration": 1700
+  }
+}

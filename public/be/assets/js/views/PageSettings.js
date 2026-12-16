@@ -148,6 +148,13 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
     // Newsletter-Float auf dieser Seite deaktivieren (global in Settings → Allgemein aktiv)
     const nlFloatWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
     const nlFloatIn = makeSwitch(dom.create({parent: nlFloatWrap, tagName: 'input', type: 'checkbox', attr: page.newsletterFloatDisabled === true ? {checked: 'checked'} : {}}), lang.t('newsletterFloatDisablePage'));
+    // Footer-Seite: erscheint im Footer-Menü auf allen Seiten (Reihenfolge in der Seitenstruktur per DnD)
+    // Nicht für root und Funktionsseiten (Systemseiten haben feste Routen, nie im Footer)
+    let footerIn = null;
+    if (page.id !== 'root' && !page.system) {
+        const footerWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
+        footerIn = makeSwitch(dom.create({parent: footerWrap, tagName: 'input', type: 'checkbox', attr: page.footer === true ? {checked: 'checked'} : {}}), lang.t('footerSwitch'));
+    }
 
     // ---------- Tab: Medien ----------
     const imgField = (panel, labelText, currentID, inheritField) => {
@@ -197,6 +204,7 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
             visible: visibleIn.checked,
             menuVisible: menuIn.checked,
             newsletterFloatDisabled: nlFloatIn.checked,
+            footer: footerIn ? footerIn.checked : page.footer === true,
             previewImage: getPreviewID(),
             ogImage: getOgImageID(),
             metaTitle: metaTitleIn.value,

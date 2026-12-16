@@ -62,6 +62,69 @@ server.use('/layouts', express.static('layouts', {
 // API-Routen
 server.use('/api', apiRouter);
 
+// sitemap.xml: alle sichtbaren Seiten in allen Sprachen (ohne Systemseiten/404)
+server.get('/sitemap.xml', (req, res) => {
+    const baseURL = String(settings.get('baseURL') || '').replace(/\/+$/, '');
+    const langs = settings.get('languages') || ['de'];
+    const defaultLang = settings.get('defaultLanguage') || 'de';
+    if (!baseURL) return res.status(404).end();
+    const urls = [];
+    for (const page of manageContents.pages) {
+        if (!page.visible || page.system) continue;
+        // Vollen Pfad aus Vorfahren-Slugs
+        const chain = [];
+        let cur = page;
+        while (cur && cur.id !== 'root') {
+            chain.unshift(cur.slug || cur.id);
+            cur = manageContents.pages.find(p => (p.children || []).includes(cur.id));
+        }
+        const path = page.id === 'root' ? '/' : '/' + chain.join('/');
+        for (const lang of langs) {
+            const loc = lang === defaultLang ? `${baseURL}${path}` : `${baseURL}/${lang}${path}`;
+            urls.push(`  <url><loc>${loc}</loc><lastmod>${new Date(page.chDate || page.crDate || Date.now()).toISOString().slice(0, 10)}</lastmod></url>`);
+        }
+    }
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
+});
+
+// 404-Fehlerseite aus dem SSG-Cache servieren (mit HTTP-Status 404)
+const send404 = async (res, lang, defaultLang) => {
+    const nf404 = lang === defaultLang ? 'public/cache/404.html' : `public/cache/${lang}/404.html`;
+    try {
+        await fs.access(nf404);
+        res.status(404);
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.sendFile(nf404, {root: '.'});
+    } catch {
+        // 404.html fehlt auch → Fallback: Layout-Shell (Editor/erste Installation)
+        res.status(404);
+        const layout = settings.get('layout') || 'classic';
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.sendFile(`./layouts/${layout}/index.html`, {root: '.'});
+    }
+};
+
+// Slug-Pfad (z. B. ['eine-galerie','schoene-seite']) zu einer Seite in der Struktur auflösen.
+// Verhindert, dass verwaiste Cache-Dateien (von verschobenen/gelöschten Seiten) serviert werden.
+const findPageBySlugPath = (pages, slugPath) => {
+    if (!slugPath.length) return pages.find(p => p.id === 'root') || null;
+    let current = pages.find(p => p.id === 'root');
+    let found = null;
+    for (const seg of slugPath) {
+        if (!current) return null;
+        const next = (current.children || [])
+            .map(id => pages.find(p => p.id === id))
+            .find(p => p && (p.slug === seg || p.id === seg));
+        if (!next) return null;
+        found = next;
+        current = next;
+    }
+    return found;
+};
+
 // Haupt-Routing: entscheidet zwischen SSG-Cache und Live-Editor
 const resolvePage = async (req, res, next) => {
     const url = new URL(req.originalUrl, `https://${req.headers.host || 'localhost'}`);
@@ -80,6 +143,7 @@ const resolvePage = async (req, res, next) => {
         try {
             await fs.access(editorHtml);
             res.setHeader('Content-Type', 'text/html; charset=utf-8');
+            res.setHeader('Cache-Control', 'no-store');
             return res.sendFile(editorHtml, {root: '.'});
         } catch {
             return res.status(500).send('Layout index.html nicht gefunden');
@@ -99,6 +163,11 @@ const resolvePage = async (req, res, next) => {
         slugPath = segments.slice(1);
     }
 
+    // Seite in der Struktur auflösen – existiert sie nicht, wird 404 serviert
+    // (verhindert, dass verwaiste Cache-Dateien von verschobenen/gelöschten Seiten ausgeliefert werden)
+    const page = findPageBySlugPath(manageContents.pages, slugPath);
+    if (!page) return send404(res, lang, defaultLang);
+
     const cacheFile = slugPath.length === 0
         ? (lang === defaultLang ? 'public/cache/index.html' : `public/cache/${lang}/index.html`)
         : (lang === defaultLang ? `public/cache/${slugPath.join('/')}.html` : `public/cache/${lang}/${slugPath.join('/')}.html`);
@@ -106,22 +175,12 @@ const resolvePage = async (req, res, next) => {
     try {
         await fs.access(cacheFile);
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        // SSG-Cache nie browser-seitig cachen – sonst sieht man nach SSG-Update veraltete Seiten
+        res.setHeader('Cache-Control', 'no-store');
         return res.sendFile(cacheFile, {root: '.'});
     } catch {
         // Kein Cache-Eintrag → 404-Fehlerseite aus dem SSG-Cache mit HTTP 404
-        const nf404 = lang === defaultLang ? 'public/cache/404.html' : `public/cache/${lang}/404.html`;
-        try {
-            await fs.access(nf404);
-            res.status(404);
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            return res.sendFile(nf404, {root: '.'});
-        } catch {
-            // 404.html fehlt auch → Fallback: Layout-Shell (Editor/erste Installation)
-            res.status(404);
-            const layout = settings.get('layout') || 'classic';
-            res.setHeader('Content-Type', 'text/html; charset=utf-8');
-            return res.sendFile(`./layouts/${layout}/index.html`, {root: '.'});
-        }
+        return send404(res, lang, defaultLang);
     }
 };
 

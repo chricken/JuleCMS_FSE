@@ -59,6 +59,45 @@ body[data-layout="sidebar"] {
     --font-body: 'Lato', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+/* ---------- Kopf-/Footer-Bild als Randbänder am Dokumentrand ----------
+   Die Bänder (.site-bg-top / .site-bg-bottom) liefert render.js bzw. applyGlobalGraphics (Editor),
+   sobald headerImage/footerImage in den Settings gesetzt sind – default display:none in base.css.
+   position:absolute relativ zum Body (position:relative) → Titelgrafik am oberen Dokumentanfang,
+   Footer-Grafik am unteren Dokumentende (nicht viewport-fixed). Fadeout in die Hintergrundfarbe
+   via CSS-Gradient über dem Bild. */
+/* Body-Hintergrund transparent: html liefert die Canvas-Farbe – sonst würde der Body-Hintergrund
+   die z-index:-1-Bänder übermalen (sie liegen sonst unsichtbar unter der Body-Fläche). */
+body { position: relative; background: transparent; }
+
+.site-bg-top,
+.site-bg-bottom {
+    display: block;
+    position: absolute;
+    left: 0; right: 0;
+    height: 24vh;
+    min-height: 120px;
+    max-height: 260px;
+    z-index: -1; /* über der Body-Hintergrundfarbe, unter dem Content */
+    pointer-events: none;
+    background-size: cover;
+    background-position: center;
+}
+.site-bg-top {
+    top: 0;
+    background-image:
+        linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
+        var(--bg-img);
+}
+.site-bg-bottom {
+    bottom: 0;
+    background-image:
+        linear-gradient(to top, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
+        var(--bg-img);
+}
+/* Inline-Bilder im Header/Footer ausblenden – die Randbänder zeigen sie am Dokumentrand */
+.site-header .site-header-img,
+.site-footer .site-footer-img { display: none; }
+
 
 /* ---------- Desktop (≥ 900px): Menü als linke Sidebar ---------- */
 @media (min-width: 900px) {
@@ -70,6 +109,8 @@ body[data-layout="sidebar"] {
     }
 
     /* Header wird zur Sidebar: Seitentitel oben, Menü darunter, Controls unten */
+    /* Seitentitel in der Sidebar 30 % kleiner als im Default (base.css: 1.5rem) */
+    .site-title { font-size: calc(1.5rem * 0.7 * var(--font-heading-scale, 1)); }
     .site-header {
         grid-column: 1;
         grid-row: 1 / 3;
@@ -87,10 +128,6 @@ body[data-layout="sidebar"] {
         background: transparent; /* Randband scheint durch */
         overflow-y: auto;
     }
-    /* Inline-Bilder im Header/Footer ausblenden – Desktop nutzt die Randbänder */
-    .site-header .site-header-img,
-    .site-footer .site-footer-img { display: none; }
-
     .main-nav {
         flex: none;
         width: 100%;
@@ -113,36 +150,21 @@ body[data-layout="sidebar"] {
         align-items: flex-start;
     }
 
-    .site-main { grid-column: 2; max-width: none; margin: 0; width: 100%; }
-    .site-footer { grid-column: 2; text-align: left; }
-
-    /* ---------- Kopf-/Footer-Bild als fixed Randbänder mit Fadeout ---------- */
-    .site-bg-top,
-    .site-bg-bottom {
-        display: block;
-        position: fixed;
-        left: 0; right: 0;
-        height: 24vh;
-        min-height: 120px;
-        max-height: 260px;
-        z-index: -1; /* über der Body-Hintergrundfarbe, unter dem Content */
-        pointer-events: none;
-        background-size: cover;
-        background-position: center;
+    /* Inhalt und Footer: 850px breit, mittig im Raum neben der Sidebar */
+    .site-main { grid-column: 2; max-width: 850px; margin: 0 auto; width: 100%; }
+    /* Footer: gleiche Breite wie der Inhalt, mittig, Inhalt zentriert, Margin rundherum,
+       Hintergrund zu 95 % deckend */
+    .site-footer {
+        grid-column: 2;
+        max-width: 850px;
+        width: 100%;
+        margin: 0 auto 1.25rem;
+        text-align: center;
+        border-radius: var(--radius);
+        border: 1px solid var(--color-border);
+        background: color-mix(in srgb, var(--color-surface) 95%, transparent);
     }
-    /* Fadeout in die Hintergrundfarbe via CSS-Gradient über dem Bild */
-    .site-bg-top {
-        top: 0;
-        background-image:
-            linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
-            var(--bg-img);
-    }
-    .site-bg-bottom {
-        bottom: 0;
-        background-image:
-            linear-gradient(to top, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
-            var(--bg-img);
-    }
+    .site-footer .footer-nav ul { justify-content: center; }
 }
 
 /* ---------- Mobil (< 900px): Hamburger öffnet Off-canvas-Menü ---------- */
@@ -177,4 +199,6 @@ body[data-layout="sidebar"] {
     }
     /* Hamburger bleibt über dem Panel klickbar (zum Schließen) */
     .main-nav .nav-toggle { position: relative; z-index: 70; }
+    /* Randbänder auf Mobil etwas niedriger */
+    .site-bg-top, .site-bg-bottom { height: 18vh; min-height: 90px; max-height: 180px; }
 }

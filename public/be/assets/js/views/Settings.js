@@ -7,7 +7,7 @@ import ajax from '../ajax.js';
 import lang from '../lang.js';
 import {openModal} from '../modal.js';
 import {makeClearable, makeSwitch} from '../helpers.js';
-import {openMediaPicker} from '../blocks.js';
+import {openMediaPicker, applyGlobalGraphics} from '../blocks.js';
 import {mediaThumb} from '../mediaThumb.js';
 
 // Ein Media-Pick-Feld: Thumb-Vorschau + "Auswählen"-Button + Entfernen.
@@ -76,7 +76,6 @@ export const openSettingsModal = async () => {
     const tLanguages = makeTab('languages', 'tabLanguages');
     const tGraphics = makeTab('graphics', 'tabGraphics');
     const tMail = makeTab('mail', 'tabMail');
-    const tNewsletter = makeTab('newsletter', 'tabNewsletterSettings');
     const tLLM = makeTab('llm', 'tabLLM');
     const tMouse = makeTab('mouse', 'tabMouse');
     tGeneral.btn.classList.add('active');
@@ -96,6 +95,12 @@ export const openSettingsModal = async () => {
 
     const baseURL = field(pGeneral, lang.t('baseURL'), dom.create({
         tagName: 'input', type: 'text', cssClassName: 'input', attr: {value: s.baseURL || ''},
+    }));
+
+    // Seitentitel: wird im Header von FE und BE angezeigt (neben dem Seiten-Icon, falls gesetzt)
+    const siteTitle = field(pGeneral, lang.t('siteTitle'), dom.create({
+        tagName: 'input', type: 'text', cssClassName: 'input',
+        attr: {value: s.siteTitle || s.senderName || '', placeholder: s.senderName || 'JuleCMS'},
     }));
 
     const adminWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
@@ -173,6 +178,101 @@ export const openSettingsModal = async () => {
         }
     }
 
+    // ---------- Tab Layout: Schriften ----------
+    // Zwei Aufklapper (details): Fließtext (body/menü/bildunterschriften) und Titel (Überschriften/Seitentitel).
+    // Gefüllt aus public/assets/fonts/fliesstext|titel/ – pro Schrift Titel + Vorschau in der Schrift selbst.
+    const fontsWrap = dom.create({parent: pLayout, cssClassName: 'fonts-settings'});
+    dom.create({
+        parent: fontsWrap, tagName: 'h3', cssClassName: 'settings-section-title',
+        text: lang.currentLanguage === 'en' ? 'Fonts' : 'Schriften',
+    });
+    let fontsPayload = {fliesstext: [], titel: []};
+    try {
+        const fontsRes = await ajax.loadFonts();
+        fontsPayload = fontsRes.payload || fontsPayload;
+    } catch {}
+
+    // Ein Aufklapp-Element mit Font-Kacheln für eine Kategorie + Range-Regler für die Schriftgröße.
+    // Speichert sofort (saveSetting) und aktualisiert das Editor-DOM live (applyGlobalGraphics → applyFonts).
+    const makeFontDetails = (title, list, settingKey, scaleKey) => {
+        const det = dom.create({parent: fontsWrap, tagName: 'details', cssClassName: 'font-details'});
+        dom.create({parent: det, tagName: 'summary', cssClassName: 'font-details-summary', text: title});
+        const grid = dom.create({parent: det, cssClassName: 'font-grid'});
+        let current = s[settingKey] || null;
+
+        // ---------- Range-Regler: Schriftgröße skalieren ----------
+        const scaleWrap = dom.create({parent: det, cssClassName: 'font-scale-wrap'});
+        dom.create({
+            parent: scaleWrap, tagName: 'label', cssClassName: 'font-scale-label',
+            text: lang.currentLanguage === 'en' ? 'Size' : 'Größe',
+        });
+        const scaleVal = parseFloat(s[scaleKey]) || 1;
+        const valLabel = dom.create({
+            parent: scaleWrap, tagName: 'span', cssClassName: 'font-scale-value',
+            text: Math.round(scaleVal * 100) + '%',
+        });
+        const range = dom.create({
+            parent: scaleWrap, tagName: 'input', type: 'range', cssClassName: 'font-scale-range',
+            attr: {min: '0.5', max: '2', step: '0.05', value: String(scaleVal)},
+        });
+        let scaleTimer = null;
+        range.addEventListener('input', () => {
+            const v = parseFloat(range.value);
+            valLabel.textContent = Math.round(v * 100) + '%';
+            s[scaleKey] = v;
+            applyGlobalGraphics(s); // Live-Preview im Editor
+            clearTimeout(scaleTimer);
+            scaleTimer = setTimeout(() => ajax.saveSetting(scaleKey, v), 400); // debounced speichern
+        });
+
+        const markSelected = () => {
+            grid.querySelectorAll('.font-item').forEach(b => b.classList.toggle('selected', b.dataset.fontId === current));
+        };
+        const pick = async (id) => {
+            current = id;
+            markSelected();
+            await ajax.saveSetting(settingKey, id);
+            s[settingKey] = id;
+            applyGlobalGraphics(s); // Editor live aktualisieren (Schrift-Vorschau im Header etc.)
+        };
+
+        // "System"-Option (keine eigene Schrift)
+        const sysBtn = dom.create({
+            parent: grid, tagName: 'button', type: 'button',
+            cssClassName: 'font-item font-item-system', attr: {'data-font-id': ''},
+            listeners: {click: () => pick(null)},
+        });
+        dom.create({parent: sysBtn, tagName: 'span', cssClassName: 'font-preview', text: 'AaBbCc 123'});
+        dom.create({parent: sysBtn, tagName: 'span', cssClassName: 'font-name', text: lang.currentLanguage === 'en' ? 'System default' : 'Systemstandard'});
+
+        for (const f of list) {
+            // @font-face für die Vorschau (einmalig pro Font-ID)
+            const famName = 'prev-' + f.id.replace(/[^a-z0-9]/gi, '');
+            const styleId = 'font-preview-' + f.id.replace(/[^a-z0-9]/gi, '');
+            if (!document.getElementById(styleId)) {
+                const st = document.createElement('style');
+                st.id = styleId;
+                st.textContent = `@font-face{font-family:'${famName}';src:url('${f.file}');font-display:swap;}`;
+                document.head.appendChild(st);
+            }
+            const btn = dom.create({
+                parent: grid, tagName: 'button', type: 'button',
+                cssClassName: 'font-item', attr: {'data-font-id': f.id, title: f.title},
+                listeners: {click: () => pick(f.id)},
+            });
+            dom.create({
+                parent: btn, tagName: 'span', cssClassName: 'font-preview',
+                text: 'AaBbCc 123', styles: {fontFamily: `'${famName}', sans-serif`},
+            });
+            dom.create({parent: btn, tagName: 'span', cssClassName: 'font-name', text: f.title});
+        }
+        markSelected();
+        return det;
+    };
+
+    makeFontDetails(lang.currentLanguage === 'en' ? 'Body text (text, menu, captions)' : 'Fließtext (Text, Menü, Bildunterschriften)', fontsPayload.fliesstext || [], 'fontBody', 'fontBodyScale');
+    makeFontDetails(lang.currentLanguage === 'en' ? 'Headings (headings, site title)' : 'Titel (Überschriften, Seitentitel)', fontsPayload.titel || [], 'fontHeading', 'fontHeadingScale');
+
     // ---------- Tab: Grafiken ----------
     // Vier globale Bilder: Icon (Favicon), Hintergrund (mit Switch), Titel-Grafik (Header), Footer-Grafik.
     // Alle optional – kein Theme muss sie verwenden.
@@ -237,13 +337,6 @@ export const openSettingsModal = async () => {
             testMailBtn.disabled = false;
         }
     });
-
-    // ---------- Tab: Newsletter ----------
-    const pNewsletter = panels.newsletter;
-    const nlReplyTo = field(pNewsletter, lang.t('newsletterReplyTo'), dom.create({
-        tagName: 'input', type: 'email', cssClassName: 'input', attr: {value: s.newsletterReplyTo || '', placeholder: s.replyToEmail || s.adminEmail || ''},
-    }));
-    dom.create({parent: pNewsletter, cssClassName: 'form-hint', text: lang.t('newsletterReplyToHint')});
 
     // ---------- Tab: KI (LLM) ----------
     // Provider + Modelle kommen serverseitig aus lib/llm.js (PROVIDERS) – Selects, Modell hängt vom Provider ab
@@ -349,6 +442,7 @@ export const openSettingsModal = async () => {
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         await ajax.saveSetting('baseURL', baseURL.value);
+        await ajax.saveSetting('siteTitle', siteTitle.value.trim());
         await ajax.saveSetting('showAdminLink', showAdmin.checked);
         await ajax.saveSetting('newsletterFloat', {enabled: nlFloatEnabled.checked});
         await ajax.saveSetting('ssgDebounceMs', parseInt(ssgDeb.value, 10) || 5000);
@@ -359,11 +453,20 @@ export const openSettingsModal = async () => {
         await ajax.saveSetting('backgroundImageEnabled', bgEnabled.checked);
         await ajax.saveSetting('headerImage', headerPick.getID());
         await ajax.saveSetting('footerImage', footerPick.getID());
+        // Globale Grafiken + Seitentitel im Editor sofort live aktualisieren (sonst erst nach Reload sichtbar)
+        applyGlobalGraphics({
+            siteTitle: siteTitle.value.trim(),
+            senderName: s.senderName,
+            siteIcon: siteIconPick.getID(),
+            backgroundImage: bgPick.getID(),
+            backgroundImageEnabled: bgEnabled.checked,
+            headerImage: headerPick.getID(),
+            footerImage: footerPick.getID(),
+        });
         await ajax.saveSetting('smtpHost', smtpHost.value);
         await ajax.saveSetting('smtpPort', parseInt(smtpPort.value, 10) || 465);
         await ajax.saveSetting('smtpUser', smtpUser.value);
         if (smtpPass.value && smtpPass.value !== '***') await ajax.saveSetting('smtpPass', smtpPass.value);
-        await ajax.saveSetting('newsletterReplyTo', nlReplyTo.value.trim());
         // Sprachen: Default-Sprache zuerst, dann die aktivierten Switches in fester Reihenfolge
         const activeLangs = [curDefault, ...['en', 'nl', 'fr', 'es'].filter(c => langSwitches[c].checked && c !== curDefault)];
         await ajax.saveSetting('languages', activeLangs);

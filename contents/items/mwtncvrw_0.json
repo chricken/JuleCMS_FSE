@@ -1,7 +1,7 @@
 {
   "title": "Eine Slideshow",
   "type": "textImageLeft",
-  "content": "Der Text neben der Überschrift.Wer hätte damit gerechnet.",
+  "content": "Der Text neben der Überschrift: Wer hätte damit gerechnet.",
   "links": [],
   "visible": true,
   "images": [
@@ -22,7 +22,11 @@
   "layout": "",
   "id": "mwtncvrw_0",
   "crDate": 1795461396188,
-  "chDate": 1796946921251,
-  "content_en": "The text next to the headline.",
-  "content_nl": "De tekst naast de kop."
+  "chDate": 1797400495729,
+  "content_en": "Who would have expected that.",
+  "content_nl": "De tekst naast de kop: Wie had dat gedacht.",
+  "title_en": "A slideshow",
+  "title_nl": "Een diavoorstelling",
+  "title_fr": "Une diaporama",
+  "title_es": "Una presentación de diapositivas"
 }

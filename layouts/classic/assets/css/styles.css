@@ -3,4 +3,76 @@
 @import url('/assets/css/theme-variants.css');
 
 /* Day-spezifische Ergänzungen (dezente Akzente) */
-.site-header { background: var(--color-bg); }
+/* Header transparent, damit das obere Randband (site-bg-top) durchscheint */
+.site-header { background: transparent; }
+
+/* ---------- Kopf-/Footer-Bild als Randbänder am Dokumentrand ----------
+   Die Bänder (.site-bg-top / .site-bg-bottom) liefert render.js bzw. applyGlobalGraphics (Editor),
+   sobald headerImage/footerImage in den Settings gesetzt sind – default display:none in base.css.
+   position:absolute relativ zum Body (position:relative) → Titelgrafik am oberen Dokumentanfang,
+   Footer-Grafik am unteren Dokumentende. Fadeout in die Hintergrundfarbe via CSS-Gradient. */
+/* Body-Hintergrund transparent: html liefert die Canvas-Farbe – sonst würde der Body-Hintergrund
+   die z-index:-1-Bänder übermalen (sie liegen sonst unsichtbar unter der Body-Fläche). */
+body { position: relative; background: transparent; }
+
+.site-bg-top,
+.site-bg-bottom {
+    display: block;
+    position: absolute;
+    left: 0; right: 0;
+    height: 24vh;
+    min-height: 120px;
+    max-height: 260px;
+    z-index: -1; /* über der Body-Hintergrundfarbe, unter dem Content */
+    pointer-events: none;
+    background-size: cover;
+    background-position: center;
+}
+.site-bg-top {
+    top: 0;
+    background-image:
+        linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
+        var(--bg-img);
+}
+.site-bg-bottom {
+    bottom: 0;
+    background-image:
+        linear-gradient(to top, rgba(0, 0, 0, 0) 0%, var(--color-bg) 100%),
+        var(--bg-img);
+}
+/* Inline-Bilder im Header/Footer ausblenden – die Randbänder zeigen sie am Dokumentrand */
+.site-header .site-header-img,
+.site-footer .site-footer-img { display: none; }
+
+@media (max-width: 899.98px) {
+    /* Randbänder auf Mobil etwas niedriger */
+    .site-bg-top, .site-bg-bottom { height: 18vh; min-height: 90px; max-height: 180px; }
+}
+
+/* ---------- Classic: Menü als Dropdown (nur Desktop ≥ 769px) ----------
+   Untermenüs (nav-level-1+) werden nicht inline angezeigt, sondern klappen
+   bei hover/focus-within als schwebendes Dropdown unter dem Elternpunkt auf.
+   Auf Mobil (< 768px) bleibt das Hamburger-Menü aus base.css aktiv. */
+@media (min-width: 769px) {
+    body[data-layout="classic"] .main-nav li { position: relative; }
+    body[data-layout="classic"] .main-nav ul ul {
+        display: none;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        z-index: 50;
+        flex-direction: column;
+        gap: 0.25rem;
+        min-width: 180px;
+        margin: 0;
+        padding: 0.4rem 0.6rem;
+        background: var(--color-bg);
+        border: 1px solid var(--color-border);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+    }
+    body[data-layout="classic"] .main-nav li:hover > ul,
+    body[data-layout="classic"] .main-nav li:focus-within > ul {
+        display: flex;
+    }
+}

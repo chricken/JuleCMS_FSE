@@ -145,6 +145,9 @@ const lang = {
         tabRecipients: {de: 'Empfänger', en: 'Recipients'},
         tabUpcoming: {de: 'Kommende', en: 'Upcoming'},
         tabArchive: {de: 'Archiv', en: 'Archive'},
+        tabSettings: {de: 'Einstellungen', en: 'Settings'},
+        saveSettings: {de: 'Speichern', en: 'Save'},
+        settingsSaved: {de: 'Gespeichert.', en: 'Saved.'},
         searchRecipients: {de: 'Empfänger suchen…', en: 'Search recipients…'},
         statusAll: {de: 'Alle', en: 'All'},
         statusActive: {de: 'Aktiv', en: 'Active'},
@@ -236,6 +239,13 @@ const lang = {
         systemType_404: {de: '404 – nicht gefunden', en: '404 – not found'},
         systemType_subscribe: {de: 'Newsletter-Anmeldung', en: 'Newsletter subscribe'},
         systemType_unsubscribe: {de: 'Newsletter-Abmeldung', en: 'Newsletter unsubscribe'},
+        // Seitentitel (Settings → Allgemein): im Header von FE + BE neben dem Seiten-Icon
+        siteTitle: {de: 'Seitentitel (im Header, neben dem Icon)', en: 'Site title (in the header, next to the icon)'},
+        // Footer-Menü (Legal-Seiten): Flag pro Seite (Page.footer), Reihenfolge in der Seitenstruktur
+        footerHeading: {de: 'Footer', en: 'Footer'},
+        footerSwitch: {de: 'Im Footer-Menü anzeigen (auf allen Seiten)', en: 'Show in footer menu (on all pages)'},
+        removeFromFooter: {de: 'Aus dem Footer entfernen', en: 'Remove from footer'},
+        footerBadge: {de: 'Footer', en: 'Footer'},
     },
     getPhrase(key) {
         const entry = lang.translations[key];

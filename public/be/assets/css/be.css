@@ -25,13 +25,17 @@ body {
     /* Layout-Schriften übernehmen: --font-body/--font-heading kommen aus theme-variants.css + Layout-CSS */
     font-family: var(--font-body, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
     color: var(--color-text);
-    background: var(--color-bg);
+    /* transparent: Canvas-Farbe kommt von html (base.css) – ein Body-Hintergrund würde die
+       z-index:-1-Randbänder (.site-bg-top/-bottom) übermalen */
+    background: transparent;
     line-height: 1.6;
 }
 .hidden { display: none !important; }
 
 /* ---------- Editor (?edit=true) ---------- */
 .editor-main { position: relative; }
+/* Inhalt im Editor auf 850px begrenzen (FE: 960px in base.css) – sonst laufen Bilder zu breit */
+.site-main { max-width: 850px; }
 
 .block-editor {
     position: relative;
@@ -269,7 +273,12 @@ body {
 
 /* Spalten im Editor */
 .columns-row { display: grid; grid-template-columns: repeat(var(--cols, 2), 1fr); gap: 1rem; }
-.column-cell { border: 1px dashed var(--color-border); border-radius: var(--radius); padding: 0.5rem; min-height: 60px; }
+.column-cell { border: 1px dashed var(--color-border); border-radius: var(--radius); padding: 0.5rem; min-height: 140px; display: flex; flex-direction: column; gap: 0.4rem; }
+.column-cell.drop-into { border-color: var(--color-primary); background: #e8f0fc; outline: 2px solid var(--color-primary); }
+.block-accordion .accordion-list .accordion-item { min-height: 3rem; }
+/* Inserter in Containern (Spalten/Akkordeon) immer sichtbar – auch in leeren Spalten */
+.block-type-columns .column-cell .block-inserter,
+.block-type-accordion .accordion-list > .block-inserter { opacity: 1; }
 
 /* ---------- Floating Toolbar ---------- */
 .floating-toolbar {
@@ -386,13 +395,20 @@ body {
 input[type="number"], input[type="search"], textarea, select {
     width: 100%;
     padding: 0.5rem;
-    border: 1px solid var(--color-border);
+    /* dünner gestrichelter Rand: leere Eingabefelder sollen im BE sofort erkennbar sein */
+    border: 1px dashed var(--color-border);
     border-radius: var(--radius);
     font-size: 0.95rem;
     font-family: inherit;
     margin: 0;
     background: var(--color-bg);
     color: var(--color-text);
+}
+/* contenteditable-Textfelder im Editor: ebenfalls dünn gestrichelt */
+[contenteditable="true"] {
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius);
+    padding: 0.15rem 0.3rem;
 }
 .input:focus, input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus,
 input[type="number"]:focus, input[type="search"]:focus, textarea:focus, select:focus {
@@ -717,6 +733,17 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .structure-row:hover .structure-actions { opacity: 1; }
 .btn-icon { min-width: 1.6rem; padding: 0.15rem 0.3rem; font-size: 0.8rem; line-height: 1.2; }
 .structure-children { margin-left: 1rem; }
+/* Footer-Sektion in der Seitenstruktur: abgesetzt unter dem Baum, eigene Überschrift */
+.structure-footer-section { margin-top: 1.25rem; padding-top: 0.75rem; border-top: 1px solid var(--color-border); }
+.structure-footer-head { margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.04em; }
+.structure-footer-list { min-height: 2.2rem; border-radius: var(--radius); }
+.structure-footer-list:empty::after {
+    content: '—';
+    display: block;
+    padding: 0.3rem 0.5rem;
+    color: var(--color-muted, #6b7280);
+    opacity: 0.6;
+}
 /* Modal „Funktionsseiten“ (Systemseiten) */
 .system-pages-hint { margin-bottom: 0.8rem; font-size: 0.88rem; color: var(--color-muted, #6b7280); }
 .system-pages-list { display: flex; flex-direction: column; gap: 0.5rem; }
@@ -744,11 +771,17 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
     color: #7a5d00;
     font-size: 0.82rem;
 }
-/* Auf/Zu-Toggle für Knoten mit Kindern */
+/* Auf/Zu-Toggle für Knoten mit Kindern – doppelt so groß (2.4rem), fester Slot auf jeder
+   Zeile (.structure-toggle-slot, leer bei Seiten ohne Kinder), damit alle Seiten derselben
+   Ebene linksbündig sind */
+.structure-toggle-slot {
+    width: 2.4rem; height: 2.4rem; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+}
 .structure-toggle {
-    width: 1.2rem; height: 1.2rem; flex-shrink: 0;
+    width: 100%; height: 100%;
     border: none; background: none; cursor: pointer;
-    color: var(--color-muted); font-size: 0.7rem; line-height: 1;
+    color: var(--color-muted); font-size: 1.4rem; line-height: 1;
     padding: 0; text-align: center;
     transition: transform 0.15s;
 }
@@ -1279,6 +1312,35 @@ body[data-thumb-bg="white"] .wm-upload-thumb { background: #fff !important; }
 .layout-desc { margin: 0; font-size: 0.82rem; color: var(--color-muted); flex: 1; }
 .layout-meta { margin: 0; font-size: 0.72rem; color: var(--color-muted); }
 .layout-active-badge { align-self: flex-start; font-size: 0.75rem; font-weight: 600; color: var(--color-on-primary); background: var(--color-primary); border-radius: var(--radius); padding: 0.15rem 0.5rem; }
+
+/* ---------- Settings-Tab Layout: Schriften ---------- */
+.fonts-settings { margin-top: 1.5rem; border-top: 1px solid var(--color-border); padding-top: 1rem; }
+.settings-section-title { margin: 0 0 0.75rem; font-size: 1.05rem; }
+.font-details { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); margin-bottom: 0.6rem; }
+.font-details-summary {
+    cursor: pointer; padding: 0.6rem 0.8rem; font-weight: 600; user-select: none;
+    list-style: none; display: flex; align-items: center; gap: 0.4rem;
+}
+.font-details-summary::before { content: '▸'; color: var(--color-muted); transition: transform 0.15s; }
+.font-details[open] .font-details-summary::before { transform: rotate(90deg); }
+.font-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.5rem; padding: 0.25rem 0.8rem 0.8rem; }
+.font-item {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem;
+    border: 1px dashed var(--color-border); border-radius: var(--radius);
+    background: var(--color-bg); padding: 0.5rem 0.6rem; cursor: pointer; text-align: left;
+}
+.font-item:hover { border-color: var(--color-primary); }
+.font-item.selected { border-style: solid; border-color: var(--color-primary); box-shadow: 0 0 0 2px rgba(74, 111, 165, 0.25); }
+.font-preview { font-size: 1.4rem; line-height: 1.2; color: var(--color-text); }
+.font-name { font-size: 0.75rem; color: var(--color-muted); }
+.font-scale-wrap {
+    display: flex; align-items: center; gap: 0.6rem;
+    padding: 0 0.8rem 0.7rem; border-top: 1px solid var(--color-border);
+    padding-top: 0.5rem; margin: 0 0.2rem;
+}
+.font-scale-label { font-size: 0.8rem; color: var(--color-muted); font-weight: 600; }
+.font-scale-value { font-size: 0.8rem; color: var(--color-text); min-width: 3.2em; font-variant-numeric: tabular-nums; }
+.font-scale-range { flex: 1; accent-color: var(--color-primary); cursor: pointer; }
 
 /* ---------- Sprach-Tools an Textfeldern (Übersetzen-Button + Badges) ---------- */
 .lang-host { position: relative; }

@@ -22,6 +22,7 @@ class Page {
         ogDescription = '',
         ogImage = '',
         system = null,          // Funktionsseite: '404' | 'subscribe' | 'unsubscribe' (feste Route, nicht im Menü)
+        footer = false,         // Footer-Seite: erscheint im Footer-Menü (Reihenfolge siehe structure.json → footerPages)
         crDate = null,
         chDate = null,
     } = {}) {
@@ -29,7 +30,7 @@ class Page {
             title, slug, visible, menuVisible, password,
             content, children, description, previewImage,
             metaTitle, metaDescription, metaKeywords,
-            ogTitle, ogDescription, ogImage,
+            ogTitle, ogDescription, ogImage, footer,
         });
         if (system) this.system = system;
         this.id = id || helpers.createID();

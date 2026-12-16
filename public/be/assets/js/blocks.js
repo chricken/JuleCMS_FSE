@@ -10,7 +10,7 @@ import lang from './lang.js';
 import {setIcon, iconButton, textButton} from './icons.js';
 import {openModal, openLangModal} from './modal.js';
 import {shortFilename, makeClearable, makeSwitch} from './helpers.js';
-import {GALLERY_TEMPLATES, GALLERY_TEMPLATE_NAMES, getTemplate, buildCells, mergeCells, splitCell, normalizeCells} from './gallery.js';
+import {buildCells, mergeCells, splitCell, normalizeCells} from './gallery.js';
 import {mediaThumb} from './mediaThumb.js';
 import {openFileSelect, openUploadModal} from './upload.js';
 
@@ -109,7 +109,7 @@ const createBlockToolbar = ({blockEl, item, onRemove, onDuplicate, onDragStart, 
 };
 
 // ---------- Block-Einstellungen-Modal (id, type, crDate, chDate, visible, Titel editierbar, Typ änderbar) ----------
-export const openBlockSettings = async ({item, blockEl, onSaved}) => {
+export const openBlockSettings = async ({item, blockEl, onSaved, allowedTypes = null}) => {
     const fmtDate = (ts) => ts ? new Date(Number(ts)).toLocaleString(lang.currentLanguage === 'en' ? 'en-GB' : 'de-DE') : '—';
 
     // Block umrahmen während das Modal offen ist
@@ -132,11 +132,13 @@ export const openBlockSettings = async ({item, blockEl, onSaved}) => {
     dom.create({parent: titleWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('title')});
     const titleIn = makeClearable(dom.create({parent: titleWrap, tagName: 'input', type: 'text', cssClassName: 'input', attr: {value: item.title || ''}}));
 
-    // Block-Typ änderbar: gleiches Icon-Grid wie beim Anlegen (openBlockPicker), aktueller Typ markiert
+    // Block-Typ änderbar: gleiches Icon-Grid wie beim Anlegen (openBlockPicker), aktueller Typ markiert.
+    // allowedTypes (z. B. in Spalten): nur erlaubte Typen wählbar.
     const typeWrap = dom.create({parent: form, cssClassName: 'form-field settings-field'});
     dom.create({parent: typeWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('blockType')});
     const defs = window.jule?.blockTypes?.definitions || {};
-    const types = window.jule?.blockTypes?.types || [];
+    let types = window.jule?.blockTypes?.types || [];
+    if (Array.isArray(allowedTypes) && allowedTypes.length) types = types.filter(t => allowedTypes.includes(t));
     let selectedType = item.type || 'text';
     const typeGrid = dom.create({parent: typeWrap, cssClassName: 'block-picker-grid type-picker-grid'});
     types.forEach(t => {
@@ -221,29 +223,18 @@ export const openBlockSettings = async ({item, blockEl, onSaved}) => {
         fireGalleryUpdate('style'); // nur Höhe → Zellen unverändert
     });
 
-    // Template-Auswahl als Icon-Grid
-    const tplWrap = dom.create({parent: galWrap, cssClassName: 'gallery-settings-row gallery-template-row'});
-    dom.create({parent: tplWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('galleryTemplate')});
-    const tplGrid = dom.create({parent: tplWrap, cssClassName: 'block-picker-grid type-picker-grid gallery-template-grid'});
-    let selectedTemplate = item.settings.template || item.settings.layout || 'equal';
-    GALLERY_TEMPLATE_NAMES.forEach(name => {
-        const tpl = GALLERY_TEMPLATES[name];
-        const label = tpl.label[lang.currentLanguage] || tpl.label.de;
-        const btn = dom.create({
-            parent: tplGrid, tagName: 'button', type: 'button',
-            cssClassName: 'block-picker-item gallery-template-item' + (name === selectedTemplate ? ' selected' : ''),
-            attr: {'data-template': name, title: label},
-        });
-        const ic = dom.create({parent: btn, cssClassName: 'picker-icon', attr: {'aria-hidden': 'true'}});
-        setIcon(ic, tpl.icon);
-        dom.create({parent: btn, tagName: 'span', cssClassName: 'picker-label', text: label});
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            selectedTemplate = name;
-            item.settings.template = name;
-            tplGrid.querySelectorAll('.gallery-template-item').forEach(b => b.classList.toggle('selected', b.dataset.template === name));
-            fireGalleryUpdate('template'); // Template gewechselt → Raster sofort neu aus Template aufbauen
-        });
+    // Reset-Button: alle Bilder belegen wieder je ein eigenes Feld (equal, 1×1)
+    const resetWrap = dom.create({parent: galWrap, cssClassName: 'gallery-settings-row gallery-reset-row'});
+    textButton({
+        parent: resetWrap, icon: 'refresh',
+        text: lang.currentLanguage === 'en' ? 'Reset grid (1 field per image)' : 'Raster zurücksetzen (1 Feld pro Bild)',
+        size: 'sm',
+        onClick: () => {
+            const cols = Math.max(1, Math.min(8, parseInt(colsIn.value, 10) || item.settings.columns || 3));
+            item.settings.template = 'equal';
+            item.cells = buildCells('equal', cols, (item.images || []).length);
+            fireGalleryUpdate('template'); // Editor-Grid sofort neu aufbauen
+        },
     });
 
     // Galerie-/Slideshow-Sektion ein-/ausblenden wenn Typ gewechselt wird
@@ -292,11 +283,10 @@ export const openBlockSettings = async ({item, blockEl, onSaved}) => {
         if (selectedType === 'gallery') {
             item.settings.columns = Math.max(1, Math.min(8, parseInt(colsIn.value, 10) || 3));
             item.settings.rowHeight = Math.max(40, Math.min(800, parseInt(rowIn.value, 10) || 200));
-            const tplChanged = selectedTemplate !== (item.settings.template || item.settings.layout);
-            item.settings.template = selectedTemplate;
-            // Bei Template-Wechsel: Zellen neu aus Template bauen
-            if (tplChanged || !Array.isArray(item.cells) || !item.cells.length) {
-                item.cells = buildCells(selectedTemplate, item.settings.columns, (item.images || []).length);
+            if (!item.settings.template) item.settings.template = 'equal';
+            // Zellen nur neu bauen, wenn noch keine vorhanden (Reset im Modal baut sofort neu)
+            if (!Array.isArray(item.cells) || !item.cells.length) {
+                item.cells = buildCells(item.settings.template || 'equal', item.settings.columns, (item.images || []).length);
             }
         }
         await ajax.saveItem(item);
@@ -324,8 +314,10 @@ const createInserter = ({onInsert, parent}) => {
 };
 
 // ---------- Block-Typ-Auswahl (Popup an der Mausposition, SVG-Icons mit Tooltip) ----------
-export const openBlockPicker = ({x, y, onSelect}) => {
-    const types = window.jule?.blockTypes?.types || ['text', 'heading', 'gallery', 'columns', 'accordion', 'divider'];
+// allowedTypes: schränkt die wählbaren Typen ein (z. B. in Spalten nur COLUMN_ALLOWED_TYPES)
+export const openBlockPicker = ({x, y, onSelect, allowedTypes = null}) => {
+    let types = window.jule?.blockTypes?.types || ['text', 'heading', 'gallery', 'columns', 'accordion', 'divider'];
+    if (Array.isArray(allowedTypes) && allowedTypes.length) types = types.filter(t => allowedTypes.includes(t));
     const defs = window.jule?.blockTypes?.definitions || {};
 
     // Nahe am rechten/unteren Rand: in den Viewport clampen
@@ -430,7 +422,7 @@ const attachLangTools = (container, item) => {
     });
 };
 
-export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent, overrides = {}}) => {
+export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent, overrides = {}, colIndex = null}) => {
     const container = dom.create({
         parent,
         cssClassName: `block-editor block-type-${item.type || 'text'}`,
@@ -466,6 +458,8 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
         blockEl: container, item, onRemove, onDuplicate, onDragStart,
         onSettings: overrides.onSettings || (() => openBlockSettings({
             item, blockEl: container,
+            // In Spalten (colIndex gesetzt): nur erlaubte Kind-Typen wählbar
+            allowedTypes: colIndex !== null ? (window.jule?.blockTypes?.columnAllowedTypes || null) : null,
             onSaved: (typeChanged) => { if (typeChanged) location.reload(); else onChanged?.(); },
         })),
     });
@@ -488,6 +482,7 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
     container.addEventListener('dragleave', () => container.classList.remove('drop-before', 'drop-after'));
     container.addEventListener('drop', async (e) => {
         e.preventDefault();
+        e.stopPropagation();   // Bubbling stoppen: Container/Spalte darf nicht zusätzlich handeln
         const rect = container.getBoundingClientRect();
         const after = (e.clientY - rect.top) >= rect.height / 2;
         container.classList.remove('drop-before', 'drop-after');
@@ -510,6 +505,7 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
             targetPageID: pageID,
             targetIndex,
             targetParentItemID: parentItemID,
+            targetColIndex: colIndex ?? undefined,
         });
         onChanged?.();
     });
@@ -632,26 +628,74 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             break;
         }
         case 'columns': {
-            const count = item.settings?.count || 2;
+            const count = 2;   // fest zwei Spalten nebeneinander
             const title = dom.create({parent: content, tagName: 'h3', content: renderMD(item.title || lang.t('columns')), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
             title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const row = dom.create({parent: content, cssClassName: 'columns-row', styles: {'--cols': count}});
-            (item.children || []).forEach((childID, i) => {
-                const col = dom.create({parent: row, cssClassName: 'column-cell', attr: {'data-child-id': childID}});
-                ajax.loadContent(childID).then(res => {
-                    if (res.payload) renderBlock({item: res.payload, lang: blockLang, pageID, parentItemID: item.id, index: i, onChanged, parent: col});
+            // cols-Struktur sicherstellen (Legacy: flache children round-robin auf Spalten verteilen)
+            if (!Array.isArray(item.cols)) {
+                item.cols = Array.from({length: count}, () => []);
+                (item.children || []).forEach((cid, i) => item.cols[i % count].push(cid));
+                item.children = [];
+            }
+            while (item.cols.length < count) item.cols.push([]);
+            item.cols = item.cols.slice(0, count);
+            // Jede Spalte: eigene Kinder + Plus-Button + Drop-Zone (hineinziehen)
+            item.cols.forEach((colIDs, ci) => {
+                const col = dom.create({parent: row, cssClassName: 'column-cell', attr: {'data-col-index': ci}});
+                col.addEventListener('dragover', (e) => {
+                    if (!e.dataTransfer.types.includes('text/block-id')) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    col.classList.add('drop-into');
                 });
-                // Inserter in Spalte
-                createInserter({
+                col.addEventListener('dragleave', () => col.classList.remove('drop-into'));
+                col.addEventListener('drop', async (e) => {
+                    if (!e.dataTransfer.types.includes('text/block-id')) return;
+                    if (e.target.closest('.block-editor')) return;   // Kind-Block hat selbst gehandelt (stopPropagation)
+                    e.preventDefault();
+                    e.stopPropagation();
+                    col.classList.remove('drop-into');
+                    const dragID = e.dataTransfer.getData('text/block-id');
+                    if (!dragID || dragID === item.id) return;
+                    try {
+                        await ajax.moveItem({
+                            itemID: dragID, targetParentItemID: item.id, targetColIndex: ci,
+                            targetIndex: (item.cols[ci] || []).length, targetPageID: pageID,
+                        });
+                    } catch (err) {
+                        console.error('Drop in Spalte fehlgeschlagen:', err);
+                        if (window.juleError) window.juleError('DnD: ' + (err?.message || err));
+                    }
+                    onChanged?.();
+                });
+                (colIDs || []).forEach((childID, i) => {
+                    ajax.loadContent(childID).then(res => {
+                        if (res.payload) renderBlock({item: res.payload, lang: blockLang, pageID, parentItemID: item.id, colIndex: ci, index: i, onChanged, parent: col});
+                    });
+                });
+                // Plus-Button am Ende jeder Spalte → nur erlaubte Block-Typen in DIESE Spalte.
+                // Neues Kind sofort rendern (vor dem Inserter), kein Reload nötig.
+                const colIns = createInserter({
                     parent: col,
                     onInsert: (e) => openBlockPicker({
                         x: e.clientX, y: e.clientY,
+                        allowedTypes: window.jule?.blockTypes?.columnAllowedTypes || null,
                         onSelect: async (newType) => {
-                            const created = await ajax.createItem({pageID, index: i, type: newType, parentItemID: item.id});
+                            const created = await ajax.createItem({
+                                pageID, type: newType, parentItemID: item.id, colIndex: ci,
+                                index: (item.cols[ci] || []).length,
+                            });
                             if (created.payload) {
-                                item.children = item.children || [];
-                                item.children.splice(i, 0, created.payload.id);
+                                item.cols[ci] = item.cols[ci] || [];
+                                item.cols[ci].push(created.payload.id);
                                 saver();
+                                const newEl = renderBlock({
+                                    item: created.payload, lang: blockLang, pageID,
+                                    parentItemID: item.id, colIndex: ci, index: item.cols[ci].length - 1,
+                                    onChanged, parent: col,
+                                });
+                                colIns.before(newEl);
                                 onChanged?.();
                             }
                         },
@@ -664,11 +708,35 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             const title = dom.create({parent: content, tagName: 'h3', content: renderMD(item.title || lang.t('accordion')), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
             title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const list = dom.create({parent: content, cssClassName: 'accordion-list'});
-            (item.children || []).forEach((childID, i) => {
-                const accItem = dom.create({parent: list, cssClassName: 'accordion-item'});
+            const kids = item.children || [];
+            // Inserter-Referenzen in Reihenfolge, damit nach dem Einfügen direkt davor gerendert werden kann
+            const inserters = [];
+            const insertAt = (idx) => (e) => openBlockPicker({
+                x: e.clientX, y: e.clientY,
+                onSelect: async (newType) => {
+                    const created = await ajax.createItem({pageID, type: newType, parentItemID: item.id, index: idx});
+                    if (created.payload) {
+                        item.children = item.children || [];
+                        item.children.splice(idx, 0, created.payload.id);
+                        saver();
+                        const newEl = renderBlock({
+                            item: created.payload, lang: blockLang, pageID,
+                            parentItemID: item.id, index: idx, onChanged, parent: list,
+                        });
+                        inserters[idx]?.before(newEl);
+                        onChanged?.();
+                    }
+                },
+            });
+            // Plus-Button VOR dem ersten Element (leeres Akkordeon = nur Plus)
+            inserters.push(createInserter({parent: list, onInsert: insertAt(0)}));
+            kids.forEach((childID, i) => {
+                const accItem = dom.create({parent: list, cssClassName: 'accordion-item', attr: {'data-child-id': childID}});
                 ajax.loadContent(childID).then(res => {
                     if (res.payload) renderBlock({item: res.payload, lang: blockLang, pageID, parentItemID: item.id, index: i, onChanged, parent: accItem});
                 });
+                // darunter weiterer Plus-Button
+                inserters.push(createInserter({parent: list, onInsert: insertAt(i + 1)}));
             });
             break;
         }
@@ -794,7 +862,9 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
         parent: wrap, cssClassName: 'gallery-grid gallery-grid-editor',
     });
 
-    // Grid-Style aus settings setzen (wird bei Live-Änderung aktualisiert)
+    // Grid-Style aus settings setzen (wird bei Live-Änderung aktualisiert).
+    // columns ist KEINE const: bei Spalten-Wechsel (Settings-Modal) muss der Wert
+    // mitlaufen, sonst arbeiten Merge/Split/Drop danach mit der alten Spaltenzahl.
     const applyGridStyle = () => {
         const cols = Math.max(1, parseInt(item.settings.columns, 10) || 3);
         const rh = Math.max(40, parseInt(item.settings.rowHeight, 10) || 200);
@@ -802,7 +872,7 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
         grid.style.gridAutoRows = `${rh}px`;
         return cols;
     };
-    const columns = applyGridStyle();
+    let columns = applyGridStyle();
     const imageCount = (item.images || []).length;
 
     // Zellen: gespeichert → normalisieren (sauberes Raster), sonst aus Template bauen
@@ -822,7 +892,7 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
     };
 
     const rerender = () => {
-        applyGridStyle();
+        columns = applyGridStyle();
         dom.clear(grid);
         selectedCellIndex = null;
         (item.cells || []).forEach((cell, cellIndex) => {
@@ -1015,10 +1085,11 @@ const renderGalleryEditor = ({parent, item, saver, lang: blockLang}) => {
             document.removeEventListener('jule:gallerySettingsChanged', onSettingsChanged);
             return;
         }
-        const cols = applyGridStyle();
+        columns = applyGridStyle();
+        const cols = columns;
         const mode = e.detail.mode || 'normalize';
         if (mode === 'template') {
-            // Template gewechselt → komplett neu aus Template aufbauen
+            // Reset/Template → komplett neu aufbauen
             item.cells = buildCells(item.settings.template || item.settings.layout || 'equal', cols, (item.images || []).length);
         } else if (mode === 'normalize') {
             // Spalten geändert → bestehende Zellen reparieren (Merges bleiben erhalten)
@@ -1276,14 +1347,159 @@ export const openMediaPicker = ({item, saver, renderThumbs, single = false, onPi
     });
 };
 
+// ---------- Globale Grafiken (Settings → Grafiken) auch im Editor rendern ----------
+// Damit der Editor dicht am FE-Design bleibt: Header-Bild, Footer-Bild, Favicon,
+// Hintergrundbild (body.has-custom-bg) und die site-bg-Randbänder (Layout "sidebar").
+// Idempotent – wird beim Rendern und nach dem Speichern der Settings aufgerufen.
+
+// BE: gewählte Schriften (Settings → Layout → Schriften) als @font-face + CSS-Variablen
+// ins Editor-DOM injizieren, damit BE und FE dieselben Schriften zeigen.
+// Inline auf <body> → schlägt Layout-Regeln wie body[data-layout="sidebar"] { --font-body: … }.
+const applyFonts = async (s = {}) => {
+    const resolve = async (id) => {
+        if (!id) return null;
+        try {
+            const r = await ajax.get(`/api/fonts?resolve=${encodeURIComponent(id)}`);
+            return r.payload || null;
+        } catch { return null; }
+    };
+    const [body, heading] = await Promise.all([resolve(s.fontBody), resolve(s.fontHeading)]);
+    const bodyScale = parseFloat(s.fontBodyScale) || 1;
+    const headingScale = parseFloat(s.fontHeadingScale) || 1;
+    let css = '';
+    let rootRules = '';
+    if (body) {
+        css += `@font-face{font-family:'JuleFontBody';src:url('${body.url}') format('${body.format}');font-weight:100 900;font-display:swap;}`;
+        rootRules += `--font-body:'JuleFontBody',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;`;
+    }
+    if (heading) {
+        css += `@font-face{font-family:'JuleFontHeading';src:url('${heading.url}') format('${heading.format}');font-weight:100 900;font-display:swap;}`;
+        rootRules += `--font-heading:'JuleFontHeading',var(--font-body);`;
+    }
+    rootRules += `--font-body-scale:${bodyScale};--font-heading-scale:${headingScale};`;
+    // style-Element NACH dem Layout-Stylesheet platzieren, damit html:root bei gleicher
+    // Spezifität gewinnt (theme-variants.css definiert :root-Variablen)
+    let styleEl = document.getElementById('jule-font-faces');
+    if (!styleEl) {
+        styleEl = dom.create({tagName: 'style', id: 'jule-font-faces'});
+        const lastLink = document.head.querySelector('link[rel="stylesheet"]');
+        if (lastLink && lastLink.nextSibling) document.head.insertBefore(styleEl, lastLink.nextSibling);
+        else document.head.appendChild(styleEl);
+    }
+    styleEl.textContent = css + (rootRules ? `html:root{${rootRules}}` : '');
+    if (body) document.body.style.setProperty('--font-body', `'JuleFontBody',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif`);
+    else document.body.style.removeProperty('--font-body');
+    if (heading) document.body.style.setProperty('--font-heading', `'JuleFontHeading',var(--font-body)`);
+    else document.body.style.removeProperty('--font-heading');
+    document.body.style.setProperty('--font-body-scale', String(bodyScale));
+    document.body.style.setProperty('--font-heading-scale', String(headingScale));
+};
+
+// BE-only: Favicon (Tab-Leiste) farblich invertieren – Bild laden, per Canvas invertieren,
+// als data-URL zurücksetzen. Same-Origin → Canvas nicht getaintet.
+const invertFavicon = (src) => {
+    const img = new Image();
+    img.onload = () => {
+        try {
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth || 32;
+            c.height = img.naturalHeight || 32;
+            const ctx = c.getContext('2d');
+            ctx.filter = 'invert(1)';
+            ctx.drawImage(img, 0, 0);
+            const fav = document.querySelector('link[rel="icon"]');
+            if (fav) fav.setAttribute('href', c.toDataURL());
+        } catch {}
+    };
+    img.src = src;
+};
+
+export const applyGlobalGraphics = (s = {}) => {
+    const body = document.body;
+    if (!body) return;
+
+    // Header-Bild (vor dem Seitentitel, wie im FE)
+    const header = body.querySelector(':scope > .site-header');
+    if (header) {
+        let img = header.querySelector('.site-header-img');
+        if (s.headerImage) {
+            if (!img) img = dom.create({parent: header, tagName: 'img', cssClassName: 'site-header-img', attr: {alt: '', 'data-media-id': s.headerImage}, insert: 'prepend'});
+            img.setAttribute('src', `/api/getImg/media/${s.headerImage}_350`);
+            img.setAttribute('data-media-id', s.headerImage);
+        } else if (img) img.remove();
+    }
+
+    // Footer-Bild (am Anfang des Footers, wie im FE)
+    const footer = body.querySelector(':scope > .site-footer');
+    if (footer) {
+        let img = footer.querySelector('.site-footer-img');
+        if (s.footerImage) {
+            if (!img) img = dom.create({parent: footer, tagName: 'img', cssClassName: 'site-footer-img', attr: {alt: '', 'data-media-id': s.footerImage}, insert: 'prepend'});
+            img.setAttribute('src', `/api/getImg/media/${s.footerImage}_600`);
+            img.setAttribute('data-media-id', s.footerImage);
+        } else if (img) img.remove();
+    }
+
+    // Favicon (siteIcon), sonst Default aus der Shell – type-Attribut entfernen (liefert ggf. WebP).
+    // BE-only: Favicon in der Tab-Leiste farblich invertieren (unterscheidbar vom FE).
+    const fav = document.querySelector('link[rel="icon"]');
+    if (fav && s.siteIcon) {
+        const href = `/api/getImg/media/${s.siteIcon}_160`;
+        fav.setAttribute('href', href);
+        fav.removeAttribute('type');
+        invertFavicon(href);
+    }
+
+    // Seitentitel im Header (wie im FE): Icon (siteIcon) neben dem Titel-Text – live aktualisieren
+    const titleH1 = body.querySelector(':scope > .site-header .site-title');
+    if (titleH1) {
+        const title = s.siteTitle || s.senderName || 'JuleCMS';
+        let icon = titleH1.querySelector('.site-title-icon');
+        if (s.siteIcon) {
+            if (!icon) icon = dom.create({parent: titleH1, tagName: 'img', cssClassName: 'site-title-icon', attr: {alt: ''}, insert: 'prepend'});
+            icon.setAttribute('src', `/api/getImg/media/${s.siteIcon}_160`);
+        } else if (icon) icon.remove();
+        const link = titleH1.querySelector('a');
+        if (link) link.textContent = title;
+    }
+
+    // Hintergrundbild als CSS-Variable auf <body>
+    const bgOn = s.backgroundImageEnabled === true && s.backgroundImage;
+    body.classList.toggle('has-custom-bg', !!bgOn);
+    if (bgOn) body.style.setProperty('--site-bg-image', `url('/api/getImg/media/${s.backgroundImage}_1600')`);
+    else body.style.removeProperty('--site-bg-image');
+
+    // site-bg-Randbänder (Top = Header-Bild, Bottom = Footer-Bild) – default display:none,
+    // Layouts wie "sidebar" blenden sie als fixed Bänder ein
+    let bgTop = body.querySelector(':scope > .site-bg-top');
+    if (s.headerImage) {
+        if (!bgTop) bgTop = dom.create({parent: body, tagName: 'div', cssClassName: 'site-bg site-bg-top', attr: {'aria-hidden': 'true'}, insert: 'prepend'});
+        bgTop.style.setProperty('--bg-img', `url('/api/getImg/media/${s.headerImage}_1600')`);
+    } else if (bgTop) bgTop.remove();
+    let bgBottom = body.querySelector(':scope > .site-bg-bottom');
+    if (s.footerImage) {
+        if (!bgBottom) bgBottom = dom.create({parent: body, tagName: 'div', cssClassName: 'site-bg site-bg-bottom', attr: {'aria-hidden': 'true'}});
+        bgBottom.style.setProperty('--bg-img', `url('/api/getImg/media/${s.footerImage}_1600')`);
+    } else if (bgBottom) bgBottom.remove();
+
+    // Schriften (Settings → Layout → Schriften) live im Editor anwenden
+    applyFonts(s);
+};
+
 // ---------- Ganze Seite rendern (Editor) ----------
 export const renderEditorPage = async ({page, structure, lang: pageLang, parent}) => {
     dom.clear(parent);
     lang.currentLanguage = pageLang;
 
-    // Header
+    // Header – Seitentitel wie im FE (Icon + siteTitle aus den Settings, gefüllt von applyGlobalGraphics);
+    // der konkrete Seiten-Titel steht als h1.page-title im Artikel
     const header = dom.create({parent, tagName: 'header', cssClassName: 'site-header editor-header'});
-    dom.create({parent: header, tagName: 'h1', cssClassName: 'site-title', text: page.title || 'JuleCMS'});
+    const titleH1 = dom.create({parent: header, tagName: 'h1', cssClassName: 'site-title'});
+    dom.create({
+        parent: titleH1, tagName: 'a',
+        href: pageLang === 'de' ? '/?edit=true' : `/${pageLang}/?edit=true`,
+        text: (window.jule?.settings?.siteTitle) || (window.jule?.settings?.senderName) || 'JuleCMS',
+    });
     // Funktionsseite (404, Newsletter-Bestätigungen): Hinweis-Banner
     if (page.system) {
         dom.create({
@@ -1331,13 +1547,15 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
         });
         return li;
     };
-    // Rekursive Verschachtelung: Kinder im <li> des Elternpunkts; root immer offen,
-    // alle anderen nur wenn in der Vorfahren-Kette der aktiven Seite
+    // Rekursive Verschachtelung: Kinder im <li> des Elternpunkts.
+    // Layout "classic" (Dropdown): alle Zweige rendern, damit auch nicht-aktive Elternseiten
+    // ihr Untermenü per Hover aufklappen können. Andere Layouts: nur Vorfahren-Kette der aktiven Seite.
+    const renderAllBranches = (window.jule?.settings?.layout || 'classic') === 'classic';
     const buildNavTree = (parentID, parentUl, depth) => {
-        if (parentID !== 'root' && !openIDs.has(parentID)) return;
+        if (!renderAllBranches && parentID !== 'root' && !openIDs.has(parentID)) return;
         kidsOf(parentID).forEach(p => {
             const li = navLink(p, parentUl);
-            if (openIDs.has(p.id) && kidsOf(p.id).length) {
+            if ((renderAllBranches || openIDs.has(p.id)) && kidsOf(p.id).length) {
                 const sub = dom.create({parent: li, tagName: 'ul', cssClassName: `nav-level-${depth + 1}`});
                 buildNavTree(p.id, sub, depth + 1);
             }
@@ -1392,7 +1610,15 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
                         x: e.clientX, y: e.clientY,
                         onSelect: async (type) => {
                             const created = await ajax.createItem({pageID: page.id, index: 0, type});
-                            if (created.payload) location.reload();
+                            if (created.payload) {
+                                page.content = page.content || [];
+                                page.content.unshift(created.payload.id);
+                                emptyState.remove();
+                                renderBlock({
+                                    item: created.payload, lang: pageLang, pageID: page.id, index: 0,
+                                    onChanged, parent: blocksContainer,
+                                });
+                            }
                         },
                     });
                 },
@@ -1407,15 +1633,23 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
         });
     }
 
-    // Inserter vor dem ersten Block
+    // Inserter vor dem ersten Block – neues Element direkt vor dem Inserter rendern (kein Reload)
     if (blockIDs.length > 0) {
-        createInserter({
+        const ins0 = createInserter({
             parent: blocksContainer,
             onInsert: (e) => openBlockPicker({
                 x: e.clientX, y: e.clientY,
                 onSelect: async (type) => {
                     const created = await ajax.createItem({pageID: page.id, index: 0, type});
-                    if (created.payload) location.reload();
+                    if (created.payload) {
+                        page.content = page.content || [];
+                        page.content.unshift(created.payload.id);
+                        const newEl = renderBlock({
+                            item: created.payload, lang: pageLang, pageID: page.id, index: 0,
+                            onChanged, parent: blocksContainer,
+                        });
+                        ins0.before(newEl);
+                    }
                 },
             }),
         });
@@ -1430,20 +1664,46 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
                 onChanged, parent: blocksContainer,
             });
         }
-        // Inserter nach jedem Block
-        createInserter({
+        // Inserter nach jedem Block – neues Element direkt nach dem Inserter rendern (kein Reload)
+        const ins = createInserter({
             parent: blocksContainer,
             onInsert: (e) => openBlockPicker({
                 x: e.clientX, y: e.clientY,
                 onSelect: async (type) => {
                     const created = await ajax.createItem({pageID: page.id, index: i + 1, type});
-                    if (created.payload) location.reload();
+                    if (created.payload) {
+                        page.content = page.content || [];
+                        page.content.splice(i + 1, 0, created.payload.id);
+                        const newEl = renderBlock({
+                            item: created.payload, lang: pageLang, pageID: page.id, index: i + 1,
+                            onChanged, parent: blocksContainer,
+                        });
+                        ins.after(newEl);
+                    }
                 },
             }),
         });
     }
 
-    // Footer mit Admin-Hinweis
+    // Footer wie im FE: Footer-Menü (Seiten mit footer-Flag, Reihenfolge via footerPages, Links mit ?edit=true) + Hinweis
     const footer = dom.create({parent, tagName: 'footer', cssClassName: 'site-footer'});
+    const footerOrder = structure.footerPages || [];
+    const footerPages = structure.pages
+        .filter(p => p.footer === true)
+        .sort((a, b) => {
+            const ia = footerOrder.indexOf(a.id), ib = footerOrder.indexOf(b.id);
+            return (ia === -1 ? footerOrder.length : ia) - (ib === -1 ? footerOrder.length : ib);
+        });
+    if (footerPages.length) {
+        const footerNav = dom.create({parent: footer, tagName: 'nav', cssClassName: 'footer-nav', attr: {'aria-label': 'Footer'}});
+        const ul = dom.create({parent: footerNav, tagName: 'ul'});
+        footerPages.forEach(p => {
+            const li = dom.create({parent: ul, tagName: 'li'});
+            dom.create({parent: li, tagName: 'a', href: navHref(p), text: p.title || p.slug || p.id});
+        });
+    }
     dom.create({parent: footer, tagName: 'p', text: `© ${new Date().getFullYear()} – Edit-Modus`});
+
+    // Globale Grafiken aus den Settings (Header/Footer-Bild, Hintergrund, Favicon) ins Editor-Layout spiegeln
+    applyGlobalGraphics(window.jule?.settings || {});
 };
