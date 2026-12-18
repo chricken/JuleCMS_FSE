@@ -114,6 +114,12 @@ export const openSettingsModal = async () => {
         parent: nlFloatWrap, tagName: 'input', type: 'checkbox', attr: s.newsletterFloat?.enabled === true ? {checked: 'checked'} : {},
     }), lang.t('newsletterFloatEnable'));
 
+    // Farbschema-Switcher (Hell/Dunkel/Kontrast) im Frontend-Header anzeigen – aus = Buttons weg
+    const schemeWrap = dom.create({parent: pGeneral, cssClassName: 'form-field settings-field'});
+    const schemeEnabled = makeSwitch(dom.create({
+        parent: schemeWrap, tagName: 'input', type: 'checkbox', attr: s.colorSchemeSwitcher !== false ? {checked: 'checked'} : {},
+    }), lang.t('colorSchemeSwitcher'));
+
     const ssgDeb = field(pGeneral, lang.t('ssgDebounce'), dom.create({
         tagName: 'input', type: 'number', cssClassName: 'input',
         attr: {value: String(s.ssgDebounceMs || 5000), min: '500', step: '500'},
@@ -296,6 +302,15 @@ export const openSettingsModal = async () => {
     const smtpUser = field(pMail, 'SMTP Benutzer', dom.create({tagName: 'input', cssClassName: 'input', attr: {value: s.smtpUser || ''}}));
     const smtpPass = field(pMail, 'SMTP Passwort', dom.create({tagName: 'input', type: 'password', cssClassName: 'input', attr: {placeholder: s.smtpPass === '***' ? '***' : ''}}));
 
+    // Status-Hinweis: warnt sofort, wenn SMTP unvollständig/ungültig ist (nur Feldnamen, keine Werte)
+    const smtpStatus = dom.create({parent: pMail, cssClassName: 'form-warning hidden', styles: {marginTop: '0.5rem'}});
+    ajax.mailStatus().then((st) => {
+        if (!st || st.status !== 'success' || !st.smtp || st.smtp.configured) return;
+        const fields = [...(st.smtp.missing || []), ...(st.smtp.invalid || []).map(i => `${i.field} (${i.detail})`)];
+        smtpStatus.textContent = lang.t('smtpIncomplete', {fields: fields.join(', ')});
+        smtpStatus.classList.remove('hidden');
+    }).catch(() => {});
+
     // ---------- Test-Mail mit Analyse ----------
     const testMailBtn = dom.create({
         parent: pMail, tagName: 'button', type: 'button', cssClassName: 'btn btn-secondary',
@@ -372,11 +387,13 @@ export const openSettingsModal = async () => {
 
     const llmKey = field(pLLM, 'API Key', dom.create({tagName: 'input', type: 'password', cssClassName: 'input', attr: {placeholder: s.llm?.apiKey === '***' ? '***' : ''}}));
 
-    // ---------- Tab: Maus (Mauseffekt / Cursor-Trail) ----------
+    // ---------- Tab: Maus (Mauseffekte: festgenagelte Standard-Effekte) ----------
     const pMouse = panels.mouse;
     const mf = s.mouseFx || {};
+    const L = lang.currentLanguage;
+    const tr = (o) => (o && (o[L] || o.de)) || '';
 
-    // Range-Feld mit Live-Wertanzeige
+    // Range-Feld mit Live-Wertanzeige (generisch aus dem Effekt-Schema)
     const rangeField = (parent, label, min, max, step, value, unit) => {
         const wrap = dom.create({parent, cssClassName: 'form-field settings-field'});
         dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: label});
@@ -387,50 +404,90 @@ export const openSettingsModal = async () => {
         return input;
     };
 
-    // Ein/Aus für den gesamten Mauseffekt
+    // Ein/Aus für alle Mauseffekte (globaler Schalter)
     const mouseEnabledWrap = dom.create({parent: pMouse, cssClassName: 'form-field settings-field'});
     const mouseEnabled = makeSwitch(dom.create({
         parent: mouseEnabledWrap, tagName: 'input', type: 'checkbox', attr: mf.enabled ? {checked: 'checked'} : {},
-    }), 'Mauseffekte aktivieren');
+    }), L === 'en' ? 'Enable mouse effects' : 'Mauseffekte aktivieren');
 
-    // Bild-Auswahl: 3 vordefinierte Motive + eigenes Bild aus der Medienverwaltung
-    const curImg = typeof mf.image === 'string' ? mf.image : 'rainbow';
-    const imgIsCustom = curImg.startsWith('media:');
-    const mouseImageSel = field(pMouse, 'Bild', dom.create({tagName: 'select', cssClassName: 'input'}));
-    const selImgVal = imgIsCustom ? 'custom' : curImg;
-    for (const [val, label] of [['rainbow', '🌈 Regenbogen'], ['stars', '⭐ Sterne'], ['clouds', '☁️ Wolken'], ['custom', 'Eigenes Bild…']]) {
-        const opt = dom.create({parent: mouseImageSel, tagName: 'option', attr: {value: val}, text: label});
-        if (val === selImgVal) opt.selected = true;
+    // Effekt-Definitionen (Schema) vom Server laden – die Eingabefelder jedes Effekts
+    // werden dynamisch aus diesem Schema erzeugt (range / switch / colors)
+    const effectsRes = await ajax.loadMouseFxEffects();
+    const effectDefs = Array.isArray(effectsRes.payload) ? effectsRes.payload : [];
+    const effectCollectors = {}; // Effekt-ID → () => aktuelles Config-Objekt aus den Feldern
+
+    for (const def of effectDefs) {
+        const cur = (mf.effects && mf.effects[def.id]) || {};
+        const card = dom.create({parent: pMouse, cssClassName: 'mousefx-effect-card'});
+
+        // Kopf: Effekt-Name + Ein/Aus-Schalter pro Effekt
+        const head = dom.create({parent: card, cssClassName: 'mousefx-effect-head'});
+        dom.create({parent: head, tagName: 'h4', cssClassName: 'mousefx-effect-title', text: tr(def.label) || def.id});
+        const enSwitch = makeSwitch(dom.create({
+            parent: dom.create({parent: head, cssClassName: 'mousefx-effect-switch'}),
+            tagName: 'input', type: 'checkbox', attr: cur.enabled !== false ? {checked: 'checked'} : {},
+        }), L === 'en' ? 'Enabled' : 'Aktiviert');
+        if (def.desc) dom.create({parent: card, tagName: 'p', cssClassName: 'mousefx-effect-desc', text: tr(def.desc)});
+
+        // Einstellungs-Felder des Effekts – verschwinden, wenn der Effekt deaktiviert ist
+        const settingsBox = dom.create({
+            parent: card, cssClassName: 'mousefx-effect-settings' + (cur.enabled === false ? ' hidden' : ''),
+        });
+        enSwitch.addEventListener('change', () => settingsBox.classList.toggle('hidden', !enSwitch.checked));
+
+        const collectors = {}; // Settings-Key → () => Feldwert
+        for (const f of def.settings || []) {
+            const curVal = cur[f.key] !== undefined ? cur[f.key] : f.default;
+            if (f.type === 'range') {
+                const input = rangeField(settingsBox, tr(f.label) || f.key, f.min, f.max, f.step, curVal, f.unit || '');
+                collectors[f.key] = () => parseFloat(input.value);
+            } else if (f.type === 'switch') {
+                const wrap = dom.create({parent: settingsBox, cssClassName: 'form-field settings-field'});
+                const sw = makeSwitch(dom.create({
+                    parent: wrap, tagName: 'input', type: 'checkbox', attr: curVal === true ? {checked: 'checked'} : {},
+                }), tr(f.label) || f.key);
+                collectors[f.key] = () => sw.checked;
+            } else if (f.type === 'colors') {
+                // Farbwähler-Liste: pro Farbe ein input[type=color] + Entfernen-Button,
+                // darunter ein Hinzufügen-Button (add/remove dynamisch)
+                const wrap = dom.create({parent: settingsBox, cssClassName: 'form-field settings-field'});
+                dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: tr(f.label) || f.key});
+                const list = dom.create({parent: wrap, cssClassName: 'color-list'});
+                const maxColors = f.max || 16;
+                const addRow = (val) => {
+                    const row = dom.create({parent: list, cssClassName: 'color-row'});
+                    dom.create({
+                        parent: row, tagName: 'input', type: 'color', cssClassName: 'input-color',
+                        attr: {value: /^#[0-9a-fA-F]{6}$/.test(val) ? val : '#888888'},
+                    });
+                    const del = dom.create({
+                        parent: row, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm btn-danger',
+                        text: '✕', attr: {title: L === 'en' ? 'Remove color' : 'Farbe entfernen'},
+                    });
+                    del.addEventListener('click', () => {
+                        // die letzte verbleibende Farbe darf nicht entfernt werden
+                        if (list.querySelectorAll('.color-row').length <= 1) return;
+                        row.remove();
+                    });
+                };
+                (Array.isArray(curVal) && curVal.length ? curVal : (f.default || [])).forEach(c => addRow(c));
+                dom.create({
+                    parent: wrap, tagName: 'button', type: 'button', cssClassName: 'btn btn-sm mousefx-color-add',
+                    text: L === 'en' ? '+ Add color' : '+ Farbe hinzufügen',
+                    listeners: {click: () => {
+                        if (list.querySelectorAll('.color-row').length >= maxColors) return;
+                        addRow('#888888');
+                    }},
+                });
+                collectors[f.key] = () => [...list.querySelectorAll('.input-color')].map(i => i.value);
+            }
+        }
+        effectCollectors[def.id] = () => {
+            const out = {enabled: enSwitch.checked};
+            for (const [k, get] of Object.entries(collectors)) out[k] = get();
+            return out;
+        };
     }
-    const mousePickWrap = dom.create({parent: pMouse, cssClassName: imgIsCustom ? '' : 'hidden'});
-    const mousePick = mediaPickField(mousePickWrap, 'Eigenes Bild', imgIsCustom ? curImg.slice(6) : null, mediaList);
-    mouseImageSel.addEventListener('change', () => mousePickWrap.classList.toggle('hidden', mouseImageSel.value !== 'custom'));
-
-    // Verhalten: Stehenbleiben / Fallen / Aufsteigen / Glitzern
-    const mouseBehavior = field(pMouse, 'Verhalten', dom.create({tagName: 'select', cssClassName: 'input'}));
-    for (const [val, label] of [['stand', 'Stehenbleiben'], ['fall', 'Fallen'], ['rise', 'Aufsteigen'], ['glitter', 'Glitzern']]) {
-        const opt = dom.create({parent: mouseBehavior, tagName: 'option', attr: {value: val}, text: label});
-        if (val === (mf.behavior || 'stand')) opt.selected = true;
-    }
-
-    // Wie oft gespawnt wird (Abstand in px)
-    const mouseSpawn = rangeField(pMouse, 'Spawn-Abstand (px)', 5, 200, 5, mf.spawnDistance ?? 40, ' px');
-
-    // Verbindungslinie vom letzten zum aktuellen Spawnpunkt
-    const mouseLineWrap = dom.create({parent: pMouse, cssClassName: 'form-field settings-field'});
-    const mouseLine = makeSwitch(dom.create({
-        parent: mouseLineWrap, tagName: 'input', type: 'checkbox', attr: mf.drawLine ? {checked: 'checked'} : {},
-    }), 'Verbindungslinie zwischen Spawns zeichnen');
-
-    // Jitter: Position, Winkel, Opacity, Größe
-    const mouseJitPos = rangeField(pMouse, 'Jitter Position (px)', 0, 100, 5, mf.jitterPosition ?? 0, ' px');
-    const mouseJitRot = rangeField(pMouse, 'Jitter Winkel (°)', 0, 180, 5, mf.jitterRotation ?? 0, '°');
-    const mouseJitOpa = rangeField(pMouse, 'Jitter Deckkraft (%)', 0, 100, 5, mf.jitterOpacity ?? 0, ' %');
-    const mouseJitSize = rangeField(pMouse, 'Jitter Größe (%)', 0, 100, 5, mf.jitterSize ?? 0, ' %');
-
-    // Fade: Delay + Dauer
-    const mouseFadeDelay = rangeField(pMouse, 'Fade-Verzögerung (ms)', 0, 3000, 50, mf.fadeDelay ?? 0, ' ms');
-    const mouseFadeDur = rangeField(pMouse, 'Fade-Dauer (ms)', 100, 5000, 50, mf.fadeDuration ?? 800, ' ms');
 
     // ---------- Speichern ----------
     const actions = dom.create({parent: footer, cssClassName: 'form-actions'});
@@ -444,6 +501,7 @@ export const openSettingsModal = async () => {
         await ajax.saveSetting('baseURL', baseURL.value);
         await ajax.saveSetting('siteTitle', siteTitle.value.trim());
         await ajax.saveSetting('showAdminLink', showAdmin.checked);
+        await ajax.saveSetting('colorSchemeSwitcher', schemeEnabled.checked);
         await ajax.saveSetting('newsletterFloat', {enabled: nlFloatEnabled.checked});
         await ajax.saveSetting('ssgDebounceMs', parseInt(ssgDeb.value, 10) || 5000);
         await ajax.saveSetting('adminEmail', adminEmail.value.trim());
@@ -479,23 +537,10 @@ export const openSettingsModal = async () => {
         };
         if (llmKey.value && llmKey.value !== '***') llmUpdate.apiKey = llmKey.value;
         await ajax.saveSetting('llm', llmUpdate);
-        // Mauseffekt: komplettes Objekt schicken (Server merged mit bestehendem Stand)
-        const mouseImg = mouseImageSel.value === 'custom'
-            ? (mousePick.getID() ? 'media:' + mousePick.getID() : 'rainbow')
-            : mouseImageSel.value;
-        await ajax.saveSetting('mouseFx', {
-            enabled: mouseEnabled.checked,
-            image: mouseImg,
-            behavior: mouseBehavior.value,
-            spawnDistance: parseInt(mouseSpawn.value, 10) || 40,
-            drawLine: mouseLine.checked,
-            jitterPosition: parseInt(mouseJitPos.value, 10) || 0,
-            jitterRotation: parseInt(mouseJitRot.value, 10) || 0,
-            jitterOpacity: parseInt(mouseJitOpa.value, 10) || 0,
-            jitterSize: parseInt(mouseJitSize.value, 10) || 0,
-            fadeDelay: parseInt(mouseFadeDelay.value, 10) || 0,
-            fadeDuration: parseInt(mouseFadeDur.value, 10) || 800,
-        });
+        // Mauseffekte: komplettes Objekt schicken (Server merged pro Effekt + normalisiert gegen das EFFECTS-Schema)
+        const mouseFxEffects = {};
+        for (const [id, get] of Object.entries(effectCollectors)) mouseFxEffects[id] = get();
+        await ajax.saveSetting('mouseFx', {enabled: mouseEnabled.checked, effects: mouseFxEffects});
         alert(lang.t('saved'));
     });
 };

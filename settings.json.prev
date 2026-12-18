@@ -1,0 +1,90 @@
+{
+  "port": 8654,
+  "httpsPort": 8443,
+  "httpRedirectPort": 8080,
+  "trustProxy": false,
+  "baseURL": "https://127.0.0.1:8443",
+  "layout": "sidebar",
+  "availableLayouts": [
+    "classic",
+    "sidebar"
+  ],
+  "languages": [
+    "de",
+    "en"
+  ],
+  "defaultLanguage": "de",
+  "showAdminLink": true,
+  "siteIcon": "mxo8o6q7_0",
+  "backgroundImage": null,
+  "backgroundImageEnabled": false,
+  "headerImage": null,
+  "footerImage": "mwx4kx8l_0",
+  "ssgDebounceMs": 5000,
+  "loginValidityDays": 3,
+  "loginLinkValidityMinutes": 10,
+  "maxImageResolution": 2800,
+  "defaultResolutions": [
+    2200,
+    1600,
+    960,
+    600,
+    350,
+    160
+  ],
+  "watermarkResolutions": [
+    80,
+    150,
+    300,
+    600,
+    1200
+  ],
+  "defaultWatermark": null,
+  "adminEmail": "chricken@mailbox.org",
+  "senderName": "JuleCMS",
+  "replyToEmail": "",
+  "newsletterReplyTo": "chricken@mailbox.org",
+  "smtpHost": "smtp.mailbox.org",
+  "smtpPort": 465,
+  "smtpUser": "chricken@mailbox.org",
+  "smtpSecure": true,
+  "smtpPass": "0y!FCE-.q4te5w[Z",
+  "testMailMessage": "",
+  "llm": {
+    "provider": "mistral",
+    "model": "mistral-small-latest",
+    "apiKey": "tmbe8YTh3zqrLQEqeBjUlHZLtKA45wxQ",
+    "spellcheck": true
+  },
+  "mouseFx": {
+    "enabled": true,
+    "effects": {
+      "confetti": {
+        "enabled": true,
+        "count": 30,
+        "variance": 10,
+        "spawnRadius": 12,
+        "radius": 12,
+        "rotXMin": -360,
+        "rotXMax": 360,
+        "rotZMin": -360,
+        "rotZMax": 360,
+        "colors": [
+          "#e53935",
+          "#43a047",
+          "#1e88e5",
+          "#fdd835"
+        ]
+      }
+    }
+  },
+  "newsletterFloat": {
+    "enabled": true
+  },
+  "siteTitle": "Julia Reyelt Illustration",
+  "fontBody": "fliesstext/Charis_SIL",
+  "fontHeading": "titel/Chelsea_Market",
+  "fontBodyScale": 1,
+  "fontHeadingScale": 1.3,
+  "colorSchemeSwitcher": false
+}

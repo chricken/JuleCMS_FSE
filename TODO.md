@@ -1,5 +1,8 @@
 Bekannte Einschränkungen / TODO
 
+- Link-Element, um Seitenübersicht mit Seitenbildern zu erstellen
+- Theming raus
+- Social-Media (Instagram, Linkedin)
 - Besucher-Log
 - Spalte rechts wird nicht gefüllt.
 - Keine Spalten, Galerie oder Akkordeon als Kind-Elemente

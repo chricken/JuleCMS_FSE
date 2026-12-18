@@ -66,6 +66,7 @@ export const openLoginModal = ({adminEmailSet = true, onSuccess}) => {
 
     dom.create({parent: form, tagName: 'p', text: lang.t('loginLinkHint')});
     const msg = dom.create({parent: form, cssClassName: 'form-error hidden'});
+    const warn = dom.create({parent: form, cssClassName: 'form-warning hidden'});
     const ok = dom.create({parent: form, cssClassName: 'form-success hidden'});
     const btn = dom.create({
         parent: footer, tagName: 'button', type: 'button', cssClassName: 'btn btn-primary',
@@ -73,9 +74,25 @@ export const openLoginModal = ({adminEmailSet = true, onSuccess}) => {
         listeners: {click: () => form.requestSubmit()},
     });
 
+    // Mail-Konfiguration vorab prüfen und warnen, wenn SMTP unvollständig ist oder baseURL fehlt
+    ajax.mailStatus().then((st) => {
+        if (!st || st.status !== 'success') return;
+        const problems = [];
+        if (st.smtp && !st.smtp.configured) {
+            const fields = [...(st.smtp.missing || []), ...(st.smtp.invalid || []).map(i => i.field)];
+            problems.push(lang.t('smtpIncomplete', {fields: fields.join(', ') || '?'}));
+        }
+        if (st.baseURLSet === false) problems.push(lang.t('needBaseURL'));
+        if (problems.length) {
+            warn.textContent = lang.t('mailStatusHint', {detail: problems.join(' · ')});
+            warn.classList.remove('hidden');
+        }
+    }).catch(() => {});
+
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         msg.classList.add('hidden');
+        warn.classList.add('hidden');
         ok.classList.add('hidden');
         btn.disabled = true;
         try {
@@ -83,8 +100,24 @@ export const openLoginModal = ({adminEmailSet = true, onSuccess}) => {
             if (res.status === 'success') {
                 ok.textContent = res.msg || lang.t('loginLinkSent');
                 ok.classList.remove('hidden');
+            } else if (res.status === 'warning' && res.mail && res.mail.sent === false) {
+                // Link erstellt, Mail aber nicht versendet → Grund konkret anzeigen
+                const m = res.mail;
+                const lines = [];
+                if (m.reason === 'not_configured') {
+                    const fields = [...(m.missing || []), ...(m.invalid || []).map(i => i.field)];
+                    lines.push(lang.t('smtpIncomplete', {fields: fields.join(', ') || '?'}));
+                } else if (m.reason === 'smtp_error') {
+                    lines.push(lang.t('smtpSendFailed', {error: m.error || '?'}));
+                }
+                if (m.fallback) lines.push(lang.t('mailNotSentFallback', {file: m.fallback}));
+                warn.textContent = lines.join(' ');
+                warn.classList.remove('hidden');
             } else if (res.needAdminEmail) {
                 msg.textContent = lang.t('noAdminEmail');
+                msg.classList.remove('hidden');
+            } else if (res.needBaseURL) {
+                msg.textContent = lang.t('needBaseURL');
                 msg.classList.remove('hidden');
             } else {
                 msg.textContent = res.msg || 'Fehler';
