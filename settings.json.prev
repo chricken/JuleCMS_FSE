@@ -52,7 +52,7 @@
   "testMailMessage": "",
   "llm": {
     "provider": "mistral",
-    "model": "mistral-small-latest",
+    "model": "mistral-5-nano",
     "apiKey": "tmbe8YTh3zqrLQEqeBjUlHZLtKA45wxQ",
     "spellcheck": true
   },
@@ -60,7 +60,7 @@
     "enabled": true,
     "effects": {
       "confetti": {
-        "enabled": true,
+        "enabled": false,
         "count": 30,
         "variance": 10,
         "spawnRadius": 12,
@@ -75,6 +75,36 @@
           "#1e88e5",
           "#fdd835"
         ]
+      },
+      "rainbow": {
+        "enabled": false,
+        "width": 27,
+        "minDistance": 9,
+        "fadeDelay": 500,
+        "fadeDuration": 900,
+        "opacity": 75,
+        "drift": 45,
+        "grow": 30,
+        "smoothing": 100,
+        "sensitivity": 4,
+        "speedWidth": 70
+      },
+      "hearts": {
+        "enabled": true,
+        "count": 2,
+        "speedCount": 10,
+        "size": 12,
+        "sizeVariance": 4,
+        "colors": [
+          "#40b2bf",
+          "#f6d32d",
+          "#ec407a"
+        ],
+        "strokeWidth": 11,
+        "strokeColor": "#000000",
+        "spread": 140,
+        "riseSpeed": 80,
+        "spawnRadius": 11
       }
     }
   },

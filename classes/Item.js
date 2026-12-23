@@ -15,7 +15,8 @@ class Item {
         images = [],
         links = [],
         tags = [],
-        children = [],         // für Container-Typen (columns, accordion): Item-IDs
+        children = [],         // für Container-Typen (accordion): Item-IDs
+        cols = null,           // für columns: Array von Arrays (pro Spalte eigene Kinder-IDs)
         settings = {},         // typ-spezifische Einstellungen (z.B. columns: {count: 2}, accordion: {open: 0})
         layout = '',           // z.B. Galerie-Layout
         visible = true,
@@ -26,6 +27,7 @@ class Item {
             title, type, content, linkUrl, links, visible,
             images, tags, children, settings, layout,
         });
+        if (cols !== null) this.cols = cols;
         this.id = id || helpers.createID();
         this.crDate = crDate || Date.now();
         this.chDate = chDate || Date.now();

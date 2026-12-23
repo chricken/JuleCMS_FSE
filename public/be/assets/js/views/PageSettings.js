@@ -63,9 +63,9 @@ const pickImage = (currentID) => new Promise((resolve) => {
     });
 });
 
-export const openPageSettingsModal = async ({page, structure, lang: pageLang}) => {
+export const openPageSettingsModal = async ({page, structure, lang: pageLang, onSaved = null}) => {
     const pages = structure.pages;
-    const {body, footer} = openModal({title: `${lang.t('pageSettings')}: ${page.title || page.id}`, wide: true});
+    const {body, footer, close} = openModal({title: `${lang.t('pageSettings')}: ${page.title || page.id}`, wide: true});
 
     // Info-Leiste: ID, Daten
     const info = dom.create({parent: body, cssClassName: 'info-bar settings-info'});
@@ -213,6 +213,14 @@ export const openPageSettingsModal = async ({page, structure, lang: pageLang}) =
             ogTitle: ogTitleIn.value,
             ogDescription: ogDescIn.value,
         });
-        location.reload();
+        // Wenn ein onSaved-Callback übergeben wurde (z. B. aus der Struktur-Ansicht),
+        // damit arbeiten statt die ganze Seite neu zu laden – so bleibt das
+        // darunterliegende Modal erhalten.
+        if (onSaved) {
+            close();
+            onSaved();
+        } else {
+            location.reload();
+        }
     });
 };

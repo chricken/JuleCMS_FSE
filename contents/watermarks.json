@@ -26,27 +26,27 @@
     "crDate": 1795758083264,
     "chDate": 1795758083264
   },
-  "mwykgp64_0": {
+  "mxuc9ilr_0": {
     "title": "raster",
-    "filename": "mwykgp64_0.png",
+    "filename": "mxuc9ilr_0.png",
     "description": "",
-    "opacity": 60,
+    "opacity": 100,
     "blendMode": "normal",
     "tiling": true,
-    "size": 20,
-    "position": "center",
+    "size": 15,
+    "position": "bottom-right",
     "resized": [
       {
-        "filename": "mwykgp64_0_150.png",
+        "filename": "mxuc9ilr_0_150.png",
         "width": 150
       },
       {
-        "filename": "mwykgp64_0_80.png",
+        "filename": "mxuc9ilr_0_80.png",
         "width": 80
       }
     ],
-    "id": "mwykgp64_0",
-    "crDate": 1795758866383,
-    "chDate": 1795758866383
+    "id": "mxuc9ilr_0",
+    "crDate": 1797680011910,
+    "chDate": 1797680011910
   }
 }

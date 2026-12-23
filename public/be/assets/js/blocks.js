@@ -175,6 +175,45 @@ export const openBlockSettings = async ({item, blockEl, onSaved, allowedTypes = 
         lang.t('enableSlideshow'),
     );
 
+    // ---------- Bildeffekt (nur bei linkCard): Hover-Effekt für die Bilder ----------
+    const effectWrap = dom.create({parent: form, cssClassName: 'form-field linkcard-effect-settings' + (selectedType === 'linkCard' ? '' : ' hidden')});
+    dom.create({parent: effectWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('imageEffect')});
+    const effectIn = dom.create({
+        parent: effectWrap, tagName: 'select', cssClassName: 'input input-sm',
+    });
+    [
+        ['', 'imageEffectNone'],
+        ['scale', 'imageEffectScale'],
+        ['scaleCrop', 'imageEffectScaleCrop'],
+        ['saturation', 'imageEffectSaturation'],
+        ['blur', 'imageEffectBlur'],
+    ].forEach(([value, labelKey]) => {
+        dom.create({
+            parent: effectIn, tagName: 'option',
+            attr: {value, ...(item.settings?.imageEffect === value || (!item.settings?.imageEffect && value === '') ? {selected: 'selected'} : {})},
+            text: lang.t(labelKey),
+        });
+    });
+    effectIn.addEventListener('change', () => {
+        item.settings = item.settings || {};
+        item.settings.imageEffect = effectIn.value || undefined;
+    });
+
+    // ---------- Titelposition auf dem Bild (nur bei linkCard): 0 = oben, 100 = unten ----------
+    const titlePosWrap = dom.create({parent: form, cssClassName: 'form-field linkcard-titlepos-settings' + (selectedType === 'linkCard' ? '' : ' hidden')});
+    dom.create({parent: titlePosWrap, tagName: 'label', cssClassName: 'form-label', text: lang.t('titlePosition')});
+    const titlePosRow = dom.create({parent: titlePosWrap, cssClassName: 'range-row'});
+    const titlePosIn = dom.create({
+        parent: titlePosRow, tagName: 'input', type: 'range', cssClassName: 'input-range',
+        attr: {min: '0', max: '100', step: '1', value: String(item.settings?.titlePosition ?? 80)},
+    });
+    const titlePosVal = dom.create({parent: titlePosRow, tagName: 'span', cssClassName: 'range-value', text: String(item.settings?.titlePosition ?? 80)});
+    titlePosIn.addEventListener('input', () => {
+        titlePosVal.textContent = titlePosIn.value;
+        item.settings = item.settings || {};
+        item.settings.titlePosition = parseInt(titlePosIn.value, 10);
+    });
+
     // ---------- Spalten-Eingabe (bei textImage* immer sichtbar – Mail hat keine Slideshow,
     // dort greift immer die Spaltenanzahl; default: left/right 2, bottom 3) ----------
     const tiDefaultCols = selectedType === 'textImageBottom' ? 3 : 2;
@@ -242,6 +281,8 @@ export const openBlockSettings = async ({item, blockEl, onSaved, allowedTypes = 
         galWrap.classList.toggle('hidden', selectedType !== 'gallery');
         ssWrap.classList.toggle('hidden', !hasSlideshow());
         colsTiWrap.classList.toggle('hidden', !hasSlideshow() || ssCheck.checked);
+        effectWrap.classList.toggle('hidden', selectedType !== 'linkCard');
+        titlePosWrap.classList.toggle('hidden', selectedType !== 'linkCard');
     };
     // bestehende Typ-Buttons erweitern: nach Klick syncGalSection aufrufen
     typeGrid.querySelectorAll('.block-picker-item').forEach(b => {
@@ -279,6 +320,10 @@ export const openBlockSettings = async ({item, blockEl, onSaved, allowedTypes = 
             if (TEXT_IMAGE_TYPES.includes(selectedType)) {
                 item.settings.columns = Math.max(1, Math.min(6, parseInt(colsTiIn.value, 10) || (selectedType === 'textImageBottom' ? 3 : 2)));
             }
+        }
+        if (selectedType === 'linkCard') {
+            item.settings.imageEffect = effectIn.value || undefined;
+            item.settings.titlePosition = Math.max(0, Math.min(100, parseInt(titlePosIn.value, 10) || 80));
         }
         if (selectedType === 'gallery') {
             item.settings.columns = Math.max(1, Math.min(8, parseInt(colsIn.value, 10) || 3));
@@ -389,6 +434,16 @@ const attachLangTools = (container, item) => {
         el.dataset.langTools = '1';
         const field = el.dataset.field || (el.tagName === 'H3' || el.classList.contains('block-title-editable') || el.classList.contains('block-heading-editable') ? 'title' : 'content');
         el.classList.add('lang-host');
+
+        // Placeholder-Sichtbarkeit: :empty greift nicht, weil .lang-tools als Kind
+        // eingefügt wird. Stattdessen .is-empty togglen (Text ohne lang-tools prüfen).
+        const updateEmptyState = () => {
+            el.classList.toggle('is-empty', !textWithoutTools(el).trim());
+        };
+        updateEmptyState();
+        el.addEventListener('input', updateEmptyState);
+        el.addEventListener('blur', updateEmptyState);
+
         const tools = dom.create({parent: el, cssClassName: 'lang-tools', attr: {contenteditable: 'false'}});
         const badges = dom.create({parent: tools, cssClassName: 'lang-badges'});
         const refreshBadges = async () => {
@@ -422,29 +477,74 @@ const attachLangTools = (container, item) => {
     });
 };
 
-export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent, overrides = {}, colIndex = null}) => {
+export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null, index, onChanged, parent, overrides = {}, colIndex = null, onInsertAfter = null, insertBefore = null}) => {
     const container = dom.create({
         parent,
         cssClassName: `block-editor block-type-${item.type || 'text'}`,
         attr: {'data-block-id': item.id, 'data-block-type': item.type || 'text'},
     });
 
+    // Falls eine konkrete Einfüge-Position gewünscht ist (z. B. beim Einfügen an Index i),
+    // Container dorthin verschieben, bevor der Trailing-Inserter angebangt wird.
+    if (insertBefore && insertBefore.parentNode === parent) {
+        parent.insertBefore(container, insertBefore);
+    }
+
     const saver = makeSaver(container, () => item);
+
+    // Aktuellen Index dieses Blocks in der Datenliste ermitteln.
+    // Seite: Blöcke sind direkte Geschwister in .page-blocks.
+    // Spalten/Akkordeon: Block liegt in einem Wrapper (.column-child-wrap / .accordion-item),
+    // dann zählt die Position des Wrappers unter seinen Geschwistern.
+    // Wird bei Klick auf den Inserter dynamisch berechnet – robust gegen
+    // zwischenzeitliche Einfüge-/Löschoperationen.
+    const currentIndex = () => {
+        const parentEl = container.parentNode;
+        if (!parentEl) return index;
+
+        // Fall 1: Direkte Block-Geschwister (Seite-Ebene)
+        const directBlocks = [...parentEl.querySelectorAll(':scope > .block-editor')];
+        const directIdx = directBlocks.indexOf(container);
+        if (directIdx >= 0 && directBlocks.length > 1) return directIdx;
+        if (directIdx === 0 && directBlocks.length === 1 && !container.closest('.column-child-wrap, .accordion-item')) return 0;
+
+        // Fall 2: Block in Wrapper (Spalte/Akkordeon) – Position des Wrappers zählen
+        const wrap = container.closest('.column-child-wrap, .accordion-item');
+        if (wrap && wrap.parentNode) {
+            const wraps = [...wrap.parentNode.children].filter(
+                el => el.classList.contains('column-child-wrap') || el.classList.contains('accordion-item')
+            );
+            const wrapIdx = wraps.indexOf(wrap);
+            if (wrapIdx >= 0) return wrapIdx;
+        }
+
+        return directIdx >= 0 ? directIdx : index;
+    };
 
     const onRemove = overrides.onRemove || (async () => {
         if (!confirm(`${lang.t('removeBlock')}?`)) return;
         await ajax.removeItem(item.id);
+        const wrap = container.parentNode;
+        container._trailingInserter?.remove();
         container.remove();
+        // Leeren Wrapper mit entfernen (Spalten/Akkordeon) – sonst bleiben leere Hüllen zurück
+        if (wrap && wrap.classList &&
+            (wrap.classList.contains('column-child-wrap') || wrap.classList.contains('accordion-item')) &&
+            wrap.children.length === 0) {
+            wrap.remove();
+        }
         onChanged?.();
     });
     const onDuplicate = overrides.onDuplicate || (async () => {
         const copy = await ajax.duplicateItem(item.id);
         if (copy.payload) {
-            // Nach diesem Block einfügen
+            // Duplikat direkt nach diesem Block einfügen (vor dessen Trailing-Inserter)
             const newEl = renderBlock({
-                item: copy.payload, lang: blockLang, pageID, parentItemID, index: index + 1, onChanged, overrides,
+                item: copy.payload, lang: blockLang, pageID, parentItemID,
+                index: currentIndex() + 1, onChanged, overrides, colIndex, onInsertAfter,
+                insertBefore: container._trailingInserter || null,
             });
-            container.after(newEl);
+            if (!container._trailingInserter) container.after(newEl);
             onChanged?.();
         }
     });
@@ -492,13 +592,23 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
         const blocks = [...parentEl.querySelectorAll(':scope > .block-editor')];
         const dragEl = blocks.find(b => b.dataset.blockId === dragID);
         if (!dragEl) return;
+        const dragInserter = dragEl._trailingInserter;
         // Ziel-Index in der Blockliste (ohne Inserter)
         let targetIndex = blocks.indexOf(container) + (after ? 1 : 0);
         const dragIdx = blocks.indexOf(dragEl);
         if (dragIdx >= 0 && dragIdx < targetIndex) targetIndex--;
-        // DOM sofort verschieben (responsiv), dann serverseitig speichern
-        if (after) parentEl.insertBefore(dragEl, container.nextSibling);
-        else parentEl.insertBefore(dragEl, container);
+        // DOM sofort verschieben (responsiv), dann serverseitig speichern.
+        // Block und sein Trailing-Inserter werden als Einheit verschoben.
+        if (after) {
+            const ref = container._trailingInserter
+                ? container._trailingInserter.nextSibling
+                : container.nextSibling;
+            parentEl.insertBefore(dragEl, ref);
+            if (dragInserter) parentEl.insertBefore(dragInserter, ref);
+        } else {
+            parentEl.insertBefore(dragEl, container);
+            if (dragInserter) parentEl.insertBefore(dragInserter, container);
+        }
         if (overrides.onDrop) await overrides.onDrop(dragID, targetIndex);
         else await ajax.moveItem({
             itemID: dragID,
@@ -510,6 +620,18 @@ export const renderBlock = ({item, lang: blockLang, pageID, parentItemID = null,
         onChanged?.();
     });
     container.addEventListener('dragend', () => container.classList.remove('dragging'));
+
+    // Eigener Trailing-Inserter: Jeder Block rendert sein eigenes "danach einfügen"-Symbol.
+    // Der Einfüge-Index wird bei Klick dynamisch aus der DOM-Position ermittelt.
+    // Beim Entfernen/Duplizieren/Verschieben wird der Inserter automatisch mittreated.
+    if (onInsertAfter) {
+        const inserter = createInserter({
+            parent: container.parentNode,
+            onInsert: (e) => onInsertAfter(e, currentIndex() + 1),
+        });
+        container.after(inserter);
+        container._trailingInserter = inserter;
+    }
 
     return container;
 };
@@ -599,14 +721,25 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             const mediaArea = dom.create({parent: wrap, cssClassName: 'text-image-media'});
             setupMediaArea(mediaArea, item, saver);
             const textWrap = dom.create({parent: wrap, cssClassName: 'text-image-text'});
-            const t = dom.create({parent: textWrap, tagName: 'h3', content: renderMD(item.title || ""), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
+            const t = dom.create({
+                parent: textWrap, tagName: 'h3', cssClassName: 'block-title-editable',
+                content: renderMD(item.title || ""),
+                attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
+            });
             t.addEventListener('input', () => { item.title = textWithoutTools(t); saver(); });
-            const c = dom.create({parent: textWrap, cssClassName: 'block-text-editable content-md', content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderText')}});
+            const c = dom.create({
+                parent: textWrap, cssClassName: 'block-text-editable content-md',
+                content: renderMD(item.content || ''),
+                attr: {contenteditable: 'true', 'data-field': 'content', 'data-placeholder': lang.t('placeholderText')},
+            });
             c.addEventListener('input', () => { item.content = textWithoutTools(c); saver(); });
             break;
         }
         case 'linkCard': {
-            const wrap = dom.create({parent: content, cssClassName: 'link-card-editor'});
+            // Editor: wie bisher – Titel UNTER dem Medien-Bereich (kein Overlay).
+            // Das Overlay mit Titelposition gibt es nur im Frontend (render.js).
+            const effectCls = item.settings?.imageEffect ? ` link-card-effect-${item.settings.imageEffect}` : '';
+            const wrap = dom.create({parent: content, cssClassName: `link-card-editor${effectCls}`});
             // Link-URL-Feld
             const urlWrap = dom.create({parent: wrap, cssClassName: 'link-card-url-row'});
             const urlIcon = dom.create({parent: urlWrap, cssClassName: 'link-card-url-icon', attr: {'aria-hidden': 'true'}});
@@ -619,17 +752,17 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
             // Medien-Bereich
             const mediaArea = dom.create({parent: wrap, cssClassName: 'link-card-media'});
             setupMediaArea(mediaArea, item, saver);
-            // Titel
+            // Titel unter dem Medien-Bereich (wie bisher)
             const t = dom.create({
                 parent: wrap, tagName: 'h3', cssClassName: 'block-title-editable',
-                content: renderMD(item.title || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')},
+                content: renderMD(item.title || ''), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')},
             });
             t.addEventListener('input', () => { item.title = textWithoutTools(t); saver(); });
             break;
         }
         case 'columns': {
             const count = 2;   // fest zwei Spalten nebeneinander
-            const title = dom.create({parent: content, tagName: 'h3', content: renderMD(item.title || lang.t('columns')), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
+            const title = dom.create({parent: content, tagName: 'h3', cssClassName: 'block-title-editable', content: renderMD(item.title || lang.t('columns')), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')}});
             title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const row = dom.create({parent: content, cssClassName: 'columns-row', styles: {'--cols': count}});
             // cols-Struktur sicherstellen (Legacy: flache children round-robin auf Spalten verteilen)
@@ -669,81 +802,100 @@ const renderBlockContent = ({item, content, saver, lang: blockLang, pageID, onCh
                     }
                     onChanged?.();
                 });
-                (colIDs || []).forEach((childID, i) => {
-                    ajax.loadContent(childID).then(res => {
-                        if (res.payload) renderBlock({item: res.payload, lang: blockLang, pageID, parentItemID: item.id, colIndex: ci, index: i, onChanged, parent: col});
-                    });
-                });
-                // Plus-Button am Ende jeder Spalte → nur erlaubte Block-Typen in DIESE Spalte.
-                // Neues Kind sofort rendern (vor dem Inserter), kein Reload nötig.
-                const colIns = createInserter({
-                    parent: col,
-                    onInsert: (e) => openBlockPicker({
-                        x: e.clientX, y: e.clientY,
-                        allowedTypes: window.jule?.blockTypes?.columnAllowedTypes || null,
-                        onSelect: async (newType) => {
-                            const created = await ajax.createItem({
-                                pageID, type: newType, parentItemID: item.id, colIndex: ci,
-                                index: (item.cols[ci] || []).length,
+
+                // Zentraler Insert-Handler für diese Spalte.
+                // Wird vom spalten-eigenen Erst-Inserter und von den Block-eigenen
+                // Trailing-Insertern aufgerufen. Der Index kommt dynamisch vom Inserter.
+                const handleColumnInsert = (e, insertIndex) => openBlockPicker({
+                    x: e.clientX, y: e.clientY,
+                    allowedTypes: window.jule?.blockTypes?.columnAllowedTypes || null,
+                    onSelect: async (newType) => {
+                        const created = await ajax.createItem({
+                            pageID, type: newType, parentItemID: item.id, colIndex: ci, index: insertIndex,
+                        });
+                        if (created.payload) {
+                            item.cols[ci] = item.cols[ci] || [];
+                            item.cols[ci].splice(insertIndex, 0, created.payload.id);
+                            saver();
+                            // Referenzknoten: vorhandenen Block an Position insertIndex suchen
+                            const existingWraps = [...col.querySelectorAll(':scope > .column-child-wrap')];
+                            const refWrap = insertIndex < existingWraps.length ? existingWraps[insertIndex] : null;
+                            const wrap = dom.create({parent: col, cssClassName: 'column-child-wrap'});
+                            if (refWrap) col.insertBefore(wrap, refWrap);
+                            renderBlock({
+                                item: created.payload, lang: blockLang, pageID,
+                                parentItemID: item.id, colIndex: ci, index: insertIndex,
+                                onChanged, parent: wrap, onInsertAfter: handleColumnInsert,
                             });
-                            if (created.payload) {
-                                item.cols[ci] = item.cols[ci] || [];
-                                item.cols[ci].push(created.payload.id);
-                                saver();
-                                const newEl = renderBlock({
-                                    item: created.payload, lang: blockLang, pageID,
-                                    parentItemID: item.id, colIndex: ci, index: item.cols[ci].length - 1,
-                                    onChanged, parent: col,
-                                });
-                                colIns.before(newEl);
-                                onChanged?.();
-                            }
-                        },
-                    }),
+                            onChanged?.();
+                        }
+                    },
+                });
+
+                // Inserter VOR dem ersten Kind (leere Spalte = nur dieser Plus-Button)
+                createInserter({parent: col, onInsert: (e) => handleColumnInsert(e, 0)});
+                (colIDs || []).forEach((childID, i) => {
+                    // Wrapper synchron anlegen → DOM-Reihenfolge bleibt korrekt,
+                    // auch wenn der Inhalt asynchron nachlädt.
+                    const childWrap = dom.create({parent: col, cssClassName: 'column-child-wrap'});
+                    ajax.loadContent(childID).then(res => {
+                        if (res.payload) renderBlock({
+                            item: res.payload, lang: blockLang, pageID,
+                            parentItemID: item.id, colIndex: ci, index: i, onChanged,
+                            parent: childWrap, onInsertAfter: handleColumnInsert,
+                        });
+                    });
                 });
             });
             break;
         }
         case 'accordion': {
-            const title = dom.create({parent: content, tagName: 'h3', content: renderMD(item.title || lang.t('accordion')), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderTitle')}});
+            const title = dom.create({parent: content, tagName: 'h3', cssClassName: 'block-title-editable', content: renderMD(item.title || lang.t('accordion')), attr: {contenteditable: 'true', 'data-field': 'title', 'data-placeholder': lang.t('placeholderTitle')}});
             title.addEventListener('input', () => { item.title = textWithoutTools(title); saver(); });
             const list = dom.create({parent: content, cssClassName: 'accordion-list'});
             const kids = item.children || [];
-            // Inserter-Referenzen in Reihenfolge, damit nach dem Einfügen direkt davor gerendert werden kann
-            const inserters = [];
-            const insertAt = (idx) => (e) => openBlockPicker({
+            // Zentraler Insert-Handler für das Akkordeon.
+            // Wird vom akkordeon-eigenen Erst-Inserter und von den Block-eigenen
+            // Trailing-Insertern aufgerufen. Der Index kommt dynamisch vom Inserter.
+            const handleAccordionInsert = (e, insertIndex) => openBlockPicker({
                 x: e.clientX, y: e.clientY,
                 onSelect: async (newType) => {
-                    const created = await ajax.createItem({pageID, type: newType, parentItemID: item.id, index: idx});
+                    const created = await ajax.createItem({pageID, type: newType, parentItemID: item.id, index: insertIndex});
                     if (created.payload) {
                         item.children = item.children || [];
-                        item.children.splice(idx, 0, created.payload.id);
+                        item.children.splice(insertIndex, 0, created.payload.id);
                         saver();
-                        const newEl = renderBlock({
+                        // Referenzknoten: vorhandenes Akkordeon-Item an Position insertIndex
+                        const existing = [...list.querySelectorAll(':scope > .accordion-item')];
+                        const refNode = insertIndex < existing.length ? existing[insertIndex] : null;
+                        const accItem = dom.create({parent: list, cssClassName: 'accordion-item', attr: {'data-child-id': created.payload.id}});
+                        if (refNode) list.insertBefore(accItem, refNode);
+                        renderBlock({
                             item: created.payload, lang: blockLang, pageID,
-                            parentItemID: item.id, index: idx, onChanged, parent: list,
+                            parentItemID: item.id, index: insertIndex, onChanged,
+                            parent: accItem, onInsertAfter: handleAccordionInsert,
                         });
-                        inserters[idx]?.before(newEl);
                         onChanged?.();
                     }
                 },
             });
             // Plus-Button VOR dem ersten Element (leeres Akkordeon = nur Plus)
-            inserters.push(createInserter({parent: list, onInsert: insertAt(0)}));
+            createInserter({parent: list, onInsert: (e) => handleAccordionInsert(e, 0)});
             kids.forEach((childID, i) => {
                 const accItem = dom.create({parent: list, cssClassName: 'accordion-item', attr: {'data-child-id': childID}});
                 ajax.loadContent(childID).then(res => {
-                    if (res.payload) renderBlock({item: res.payload, lang: blockLang, pageID, parentItemID: item.id, index: i, onChanged, parent: accItem});
+                    if (res.payload) renderBlock({
+                        item: res.payload, lang: blockLang, pageID, parentItemID: item.id,
+                        index: i, onChanged, parent: accItem, onInsertAfter: handleAccordionInsert,
+                    });
                 });
-                // darunter weiterer Plus-Button
-                inserters.push(createInserter({parent: list, onInsert: insertAt(i + 1)}));
             });
             break;
         }
         default: {
             const c = dom.create({
                 parent: content, cssClassName: 'block-text-editable content-md',
-                content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-placeholder': lang.t('placeholderText')},
+                content: renderMD(item.content || ''), attr: {contenteditable: 'true', 'data-field': 'content', 'data-placeholder': lang.t('placeholderText')},
             });
             c.addEventListener('input', () => { item.content = textWithoutTools(c); saver(); });
         }
@@ -1533,17 +1685,23 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
     const openIDs = new Set(chain.map(p => p.id));
     const kidsOf = (parentID) => {
         const parent = structure.pages.find(p => p.id === parentID);
+        // Im BE alle Nicht-Systemseiten zeigen – auch menü-ausgeblendete (menuVisible: false).
+        // Diese werden in navLink mit .menu-hidden (80 % Deckkraft) gekennzeichnet.
+        // Footer-Seiten (footer: true) erscheinen NICHT im Menü – sie haben ihren eigenen
+        // Footer-Bereich und werden über die Struktur-Ansicht verwaltet.
         return (parent?.children || [])
             .map(id => structure.pages.find(p => p.id === id))
-            .filter(p => p && p.visible && p.menuVisible !== false);
+            .filter(p => p && !p.system && p.footer !== true);
     };
     const navLink = (p, parentUl) => {
         const li = dom.create({parent: parentUl, tagName: 'li'});
         const isActive = p.id === page.id;
         const isAncestor = !isActive && openIDs.has(p.id);
+        // Menü-ausgeblendete Seiten im BE mit 80 % Deckkraft darstellen
+        const isMenuHidden = p.menuVisible === false || p.visible === false;
         dom.create({
             parent: li, tagName: 'a', href: navHref(p), text: p.title,
-            cssClassName: isActive ? 'active' : (isAncestor ? 'ancestor' : ''),
+            cssClassName: [isActive ? 'active' : '', isAncestor ? 'ancestor' : '', isMenuHidden ? 'menu-hidden' : ''].filter(Boolean).join(' '),
         });
         return li;
     };
@@ -1585,10 +1743,46 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
     const blocksContainer = dom.create({parent: article, cssClassName: 'page-blocks'});
 
     const onChanged = () => {
-        // Seite neu laden nach strukturellen Änderungen
+        // Strukturelle Änderung – SSG wird serverseitig via markDirty getriggert,
+        // die Statusleiste pollt automatisch.
     };
 
     const blockIDs = page.content || [];
+
+    // Zentraler Insert-Handler: wird von allen Insertern (erster + Block-eigene) genutzt.
+    // Der Index wird vom aufrufenden Inserter dynamisch mitgeliefert.
+    const handleInsert = (e, insertIndex) => openBlockPicker({
+        x: e.clientX, y: e.clientY,
+        onSelect: async (type) => {
+            const created = await ajax.createItem({pageID: page.id, index: insertIndex, type});
+            if (created.payload) {
+                page.content = page.content || [];
+                page.content.splice(insertIndex, 0, created.payload.id);
+                // Empty-State entfernen, falls vorhanden (erster Block auf leerer Seite)
+                const emptyState = blocksContainer.querySelector('.blocks-empty-state');
+                if (emptyState) {
+                    emptyState.remove();
+                    // Ersten Inserter vor dem ersten Block ergänzen
+                    createInserter({
+                        parent: blocksContainer,
+                        onInsert: (e2) => handleInsert(e2, 0),
+                    });
+                }
+                // Referenzknoten: Block, der aktuell an Position insertIndex steht
+                const existing = [...blocksContainer.querySelectorAll(':scope > .block-editor')];
+                const refNode = insertIndex < existing.length ? existing[insertIndex] : null;
+                renderBlock({
+                    item: created.payload, lang: pageLang, pageID: page.id, index: insertIndex,
+                    onChanged, parent: blocksContainer, onInsertAfter: handleInsertAfter,
+                    insertBefore: refNode,
+                });
+                onChanged?.();
+            }
+        },
+    });
+
+    // Wrapper, der dem Block-eigenen Inserter den Klick-Event + Index weiterreicht
+    const handleInsertAfter = (e, insertIndex) => handleInsert(e, insertIndex);
 
     // Leere Seite: großes Icon zum Anlegen des ersten Blocks
     if (blockIDs.length === 0) {
@@ -1606,21 +1800,7 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
                 click: (e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    openBlockPicker({
-                        x: e.clientX, y: e.clientY,
-                        onSelect: async (type) => {
-                            const created = await ajax.createItem({pageID: page.id, index: 0, type});
-                            if (created.payload) {
-                                page.content = page.content || [];
-                                page.content.unshift(created.payload.id);
-                                emptyState.remove();
-                                renderBlock({
-                                    item: created.payload, lang: pageLang, pageID: page.id, index: 0,
-                                    onChanged, parent: blocksContainer,
-                                });
-                            }
-                        },
-                    });
+                    handleInsert(e, 0);
                 },
             },
         });
@@ -1633,56 +1813,24 @@ export const renderEditorPage = async ({page, structure, lang: pageLang, parent}
         });
     }
 
-    // Inserter vor dem ersten Block – neues Element direkt vor dem Inserter rendern (kein Reload)
+    // Inserter VOR dem ersten Block (einziger seiten-eigener Inserter – alle weiteren
+    // rendert jeder Block selbst als Trailing-Inserter)
     if (blockIDs.length > 0) {
-        const ins0 = createInserter({
+        createInserter({
             parent: blocksContainer,
-            onInsert: (e) => openBlockPicker({
-                x: e.clientX, y: e.clientY,
-                onSelect: async (type) => {
-                    const created = await ajax.createItem({pageID: page.id, index: 0, type});
-                    if (created.payload) {
-                        page.content = page.content || [];
-                        page.content.unshift(created.payload.id);
-                        const newEl = renderBlock({
-                            item: created.payload, lang: pageLang, pageID: page.id, index: 0,
-                            onChanged, parent: blocksContainer,
-                        });
-                        ins0.before(newEl);
-                    }
-                },
-            }),
+            onInsert: (e) => handleInsert(e, 0),
         });
     }
 
-    // Blöcke laden und rendern
+    // Blöcke laden und rendern – jeder Block bringt seinen eigenen Trailing-Inserter mit
     for (let i = 0; i < blockIDs.length; i++) {
         const res = await ajax.loadContent(blockIDs[i]);
         if (res.payload) {
             renderBlock({
                 item: res.payload, lang: pageLang, pageID: page.id, index: i,
-                onChanged, parent: blocksContainer,
+                onChanged, parent: blocksContainer, onInsertAfter: handleInsertAfter,
             });
         }
-        // Inserter nach jedem Block – neues Element direkt nach dem Inserter rendern (kein Reload)
-        const ins = createInserter({
-            parent: blocksContainer,
-            onInsert: (e) => openBlockPicker({
-                x: e.clientX, y: e.clientY,
-                onSelect: async (type) => {
-                    const created = await ajax.createItem({pageID: page.id, index: i + 1, type});
-                    if (created.payload) {
-                        page.content = page.content || [];
-                        page.content.splice(i + 1, 0, created.payload.id);
-                        const newEl = renderBlock({
-                            item: created.payload, lang: pageLang, pageID: page.id, index: i + 1,
-                            onChanged, parent: blocksContainer,
-                        });
-                        ins.after(newEl);
-                    }
-                },
-            }),
-        });
     }
 
     // Footer wie im FE: Footer-Menü (Seiten mit footer-Flag, Reihenfolge via footerPages, Links mit ?edit=true) + Hinweis

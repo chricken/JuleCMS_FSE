@@ -447,6 +447,15 @@ export const openSettingsModal = async () => {
                     parent: wrap, tagName: 'input', type: 'checkbox', attr: curVal === true ? {checked: 'checked'} : {},
                 }), tr(f.label) || f.key);
                 collectors[f.key] = () => sw.checked;
+            } else if (f.type === 'color') {
+                // Einzelner Farbwähler
+                const wrap = dom.create({parent: settingsBox, cssClassName: 'form-field settings-field'});
+                dom.create({parent: wrap, tagName: 'label', cssClassName: 'form-label', text: tr(f.label) || f.key});
+                const input = dom.create({
+                    parent: wrap, tagName: 'input', type: 'color', cssClassName: 'input-color',
+                    attr: {value: /^#[0-9a-fA-F]{6}$/.test(curVal) ? curVal : (f.default || '#000000')},
+                });
+                collectors[f.key] = () => input.value;
             } else if (f.type === 'colors') {
                 // Farbwähler-Liste: pro Farbe ein input[type=color] + Entfernen-Button,
                 // darunter ein Hinzufügen-Button (add/remove dynamisch)

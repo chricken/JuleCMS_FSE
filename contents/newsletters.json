@@ -120,6 +120,154 @@
           }
         ]
       }
+    },
+    {
+      "id": "nl_mxwvpvsq",
+      "title": "Neuer Newsletter  1",
+      "isActive": false,
+      "content": [
+        "mxwvqrvc_2",
+        "mxww6gzs_7"
+      ],
+      "crDate": 1797833620542,
+      "chDate": 1797834436151,
+      "sentDate": 1797834436151,
+      "sentTo": [
+        "chricken@mailbox.org",
+        "post@juliareyelt-testumgebung.de",
+        "chrickenh@gmail.com"
+      ],
+      "stats": {
+        "total": 3,
+        "sent": 3,
+        "failed": 0,
+        "sentAt": 1797834436151,
+        "results": [
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          },
+          {
+            "email": "post@juliareyelt-testumgebung.de",
+            "ok": true
+          },
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "nl_mxwvq8ai",
+      "title": "Neuer Newsletter 2",
+      "isActive": false,
+      "content": [
+        "mxww9y4e_9",
+        "mxwwa3b2_11",
+        "mxwwdcab_15"
+      ],
+      "crDate": 1797833636733,
+      "chDate": 1797834939263,
+      "sentDate": 1797834939263,
+      "sentTo": [
+        "chricken@mailbox.org",
+        "post@juliareyelt-testumgebung.de",
+        "chrickenh@gmail.com"
+      ],
+      "stats": {
+        "total": 3,
+        "sent": 3,
+        "failed": 0,
+        "sentAt": 1797834939263,
+        "results": [
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          },
+          {
+            "email": "post@juliareyelt-testumgebung.de",
+            "ok": true
+          },
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "nl_mxwwjcge",
+      "title": "Neuer Newsletter",
+      "isActive": false,
+      "content": [
+        "mxwwjklu_17"
+      ],
+      "crDate": 1797834995154,
+      "chDate": 1797835023320,
+      "sentDate": 1797835023320,
+      "sentTo": [
+        "chricken@mailbox.org",
+        "post@juliareyelt-testumgebung.de",
+        "chrickenh@gmail.com"
+      ],
+      "stats": {
+        "total": 3,
+        "sent": 3,
+        "failed": 0,
+        "sentAt": 1797835023320,
+        "results": [
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          },
+          {
+            "email": "post@juliareyelt-testumgebung.de",
+            "ok": true
+          },
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          }
+        ]
+      }
+    },
+    {
+      "id": "nl_mxwwkbp3",
+      "title": "Neuer Newsletter",
+      "isActive": false,
+      "content": [
+        "mxwwkivx_18",
+        "mxwwwaag_14"
+      ],
+      "crDate": 1797835040825,
+      "chDate": 1797835938646,
+      "sentDate": 1797835938646,
+      "sentTo": [
+        "chricken@mailbox.org",
+        "post@juliareyelt-testumgebung.de",
+        "chrickenh@gmail.com"
+      ],
+      "stats": {
+        "total": 3,
+        "sent": 3,
+        "failed": 0,
+        "sentAt": 1797835938646,
+        "results": [
+          {
+            "email": "chricken@mailbox.org",
+            "ok": true
+          },
+          {
+            "email": "post@juliareyelt-testumgebung.de",
+            "ok": true
+          },
+          {
+            "email": "chrickenh@gmail.com",
+            "ok": true
+          }
+        ]
+      }
     }
   ],
   "recipients": [
@@ -141,8 +289,9 @@
       "email": "browser@example.org",
       "name": "",
       "message": "",
-      "active": true,
-      "crDate": 1797228325794
+      "active": false,
+      "crDate": 1797228325794,
+      "chDate": 1797834410802
     },
     {
       "email": "post@juliareyelt-testumgebung.de",

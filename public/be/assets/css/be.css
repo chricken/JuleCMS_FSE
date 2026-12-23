@@ -67,8 +67,10 @@ body {
     padding: 0.2rem 0.3rem;
     z-index: 100;
 }
-.block-editor:hover .frame-toolbar,
-.block-editor:hover .block-toolbar { display: flex; }
+/* Nur die eigene Toolbar des direkt gehoverten Blocks zeigen (Kind-Selektor >),
+   nicht die Toolbars aller verschachtelten Kinder (z. B. in Spalten/Akkordeon). */
+.block-editor:hover > .frame-toolbar,
+.block-editor:hover > .block-toolbar { display: flex; }
 .frame-tool, .block-tool {
     width: 28px; height: 28px; padding: 0;
     border: none; border-radius: 4px;
@@ -210,8 +212,11 @@ body {
 .editable:focus, .block-text-editable:focus, .block-title-editable:focus, .block-heading-editable:focus {
     background: var(--color-focus);
 }
-/* Platzhalter für leere contenteditable-Felder */
-[contenteditable="true"]:empty::before {
+/* Platzhalter für leere contenteditable-Felder.
+   WICHTIG: Nicht :empty verwenden – attachLangTools() fügt ein .lang-tools-Div
+   in das Feld ein, wodurch :empty nie mehr greift. Stattdessen toggelt
+   attachLangTools() die Klasse .is-empty per JavaScript (textWithoutTools().trim() === ''). */
+[contenteditable="true"].is-empty::before {
     content: attr(data-placeholder);
     color: var(--color-muted);
     opacity: 0.7;
@@ -276,10 +281,13 @@ body {
 .columns-row { display: grid; grid-template-columns: repeat(var(--cols, 2), 1fr); gap: 1rem; }
 .column-cell { border: 1px dashed var(--color-border); border-radius: var(--radius); padding: 0.5rem; min-height: 140px; display: flex; flex-direction: column; gap: 0.4rem; }
 .column-cell.drop-into { border-color: var(--color-primary); background: #e8f0fc; outline: 2px solid var(--color-primary); }
+/* Wrapper um jedes Kind in Spalten: eigener Block-Formatierungskontext,
+   damit die Margins des Kind-Blocks nicht mit dem Wrapper kollabieren. */
+.column-child-wrap { display: flow-root; min-width: 0; }
 .block-accordion .accordion-list .accordion-item { min-height: 3rem; }
 /* Inserter in Containern (Spalten/Akkordeon) immer sichtbar – auch in leeren Spalten */
 .block-type-columns .column-cell .block-inserter,
-.block-type-accordion .accordion-list > .block-inserter { opacity: 1; }
+.block-type-accordion .accordion-list .block-inserter { opacity: 1; }
 
 /* ---------- Floating Toolbar ---------- */
 .floating-toolbar {
@@ -737,7 +745,8 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .structure-children { margin-left: 1rem; }
 /* Footer-Sektion in der Seitenstruktur: abgesetzt unter dem Baum, eigene Überschrift */
 .structure-footer-section { margin-top: 1.25rem; padding-top: 0.75rem; border-top: 1px solid var(--color-border); }
-.structure-footer-head { margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.04em; }
+.structure-footer-head-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.5rem; }
+.structure-footer-head { margin: 0; font-size: 0.95rem; color: var(--color-muted, #6b7280); text-transform: uppercase; letter-spacing: 0.04em; }
 .structure-footer-list { min-height: 2.2rem; border-radius: var(--radius); }
 .structure-footer-list:empty::after {
     content: '—';
@@ -780,6 +789,10 @@ input[type="checkbox"]:disabled { opacity: 0.5; cursor: not-allowed; }
     width: 2.4rem; height: 2.4rem; flex-shrink: 0;
     display: inline-flex; align-items: center; justify-content: center;
 }
+
+/* Menü-ausgeblendete Seiten in der BE-Navigation: mit 80 % Deckkraft darstellen,
+   damit sie als „im FE-Menü unsichtbar" erkennbar sind */
+.main-nav a.menu-hidden { opacity: 0.8; }
 .structure-toggle {
     width: 100%; height: 100%;
     border: none; background: none; cursor: pointer;
@@ -1346,7 +1359,11 @@ body[data-thumb-bg="white"] .wm-upload-thumb { background: #fff !important; }
 
 /* ---------- Sprach-Tools an Textfeldern (Übersetzen-Button + Badges) ---------- */
 .lang-host { position: relative; }
-.lang-tools { position: absolute; top: 2px; right: 2px; display: flex; align-items: center; gap: 3px; z-index: 6; }
+/* Übersetzungs-Buttons nur bei Hover über dem jeweiligen Feld zeigen,
+   nicht dauerhaft (sonst überlagern sie bei vielen Feldern die Seite). */
+.lang-tools { position: absolute; top: 2px; right: 2px; display: none; align-items: center; gap: 3px; z-index: 6; }
+.lang-host:hover > .lang-tools,
+.lang-host:focus-within > .lang-tools { display: flex; }
 .lang-badges { display: flex; gap: 2px; }
 .lang-badge { font-size: 0.58rem; line-height: 1; padding: 2px 3px; border: none; border-radius: 3px; cursor: pointer; color: #fff; font-weight: 600; }
 .lang-badge.ok { background: #2e7d32; }

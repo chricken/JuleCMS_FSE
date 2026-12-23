@@ -8,12 +8,32 @@ import {iconButton, setIcon} from './icons.js';
 
 let modalRoot = null;
 
+// Globaler ESC-Handler: schließt nur das oberste (zuletzt geöffnete) Modal.
+// Wird einmalig bei initModal registriert, nicht pro Modal.
+let escHandlerInstalled = false;
+const installEscHandler = () => {
+    if (escHandlerInstalled) return;
+    escHandlerInstalled = true;
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        // Oberstes Modal = letztes .modal-overlay Kind im modalRoot
+        const overlays = modalRoot?.querySelectorAll(':scope > .modal-overlay');
+        const top = overlays?.[overlays.length - 1];
+        if (top) {
+            e.preventDefault();
+            e.stopPropagation();
+            top.querySelector('.modal-close')?.click();
+        }
+    });
+};
+
 export const initModal = () => {
     // Nur neu anlegen, wenn noch keins existiert ODER das alte nicht mehr im DOM hängt
     // (renderEditorPage leert document.body → modalRoot wäre sonst detached)
     if (modalRoot && modalRoot.isConnected) return modalRoot;
     document.getElementById('modalRoot')?.remove();
     modalRoot = dom.create({parent: document.body, cssClassName: 'modal-root', id: 'modalRoot'});
+    installEscHandler();
     return modalRoot;
 };
 
@@ -43,12 +63,6 @@ export const openModal = ({title = '', content = '', wide = false, onClose = nul
     };
     overlay.addEventListener('click', (e) => {
         if (e.target === overlay) closeModal();
-    });
-    document.addEventListener('keydown', function esc(e) {
-        if (e.key === 'Escape') {
-            closeModal();
-            document.removeEventListener('keydown', esc);
-        }
     });
     return {modal, body, footer, close: closeModal};
 };

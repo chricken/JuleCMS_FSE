@@ -143,6 +143,24 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
             });
         }
 
+        // Seiteneinstellungen öffnen (Modal bleibt über der Struktur geöffnet)
+        iconButton({
+            parent: actions, icon: 'pageSettings', size: 'sm', title: lang.t('pageSettings'),
+            onClick: async () => {
+                const mod = await import('./PageSettings.js');
+                // Frischeste Daten laden, damit die Einstellungen aktuell sind
+                const res = await ajax.loadStructure();
+                const freshPages = res.pages || res;
+                const freshPage = freshPages.find(pg => pg.id === p.id) || p;
+                mod.openPageSettingsModal({
+                    page: freshPage,
+                    structure: {pages: freshPages, footerPages: res.footerPages || []},
+                    lang: pageLang,
+                    onSaved: reload,
+                });
+            },
+        });
+
         // Öffnen im Editor
         iconButton({
             parent: actions, icon: 'open', size: 'sm', title: lang.t('edit'),
@@ -254,7 +272,24 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
         });
 
     const footerSection = dom.create({parent: body, cssClassName: 'structure-footer-section'});
-    dom.create({parent: footerSection, tagName: 'h3', cssClassName: 'structure-footer-head', text: lang.t('footerHeading')});
+    const footerHeadRow = dom.create({parent: footerSection, cssClassName: 'structure-footer-head-row'});
+    dom.create({parent: footerHeadRow, tagName: 'h3', cssClassName: 'structure-footer-head', text: lang.t('footerHeading')});
+    // "+"-Button: neue Seite anlegen und direkt als Footer-Seite hinzufügen
+    iconButton({
+        parent: footerHeadRow, icon: 'plus', size: 'sm',
+        title: lang.t('newPage'),
+        onClick: async () => {
+            try {
+                const res = await ajax.createPage({title: lang.t('newPage'), parentID: 'root'});
+                if (res.status === 'success' && res.payload?.id) {
+                    await ajax.saveFooterPages([...footerOrder(), res.payload.id]);
+                }
+                await reload();
+            } catch (err) {
+                alert(String(err?.msg || err));
+            }
+        },
+    });
     const flist = dom.create({parent: footerSection, cssClassName: 'structure-footer-list structure-tree'});
 
     // Drop auf eine Footer-Zeile → an dieser Position einfügen (before/after wie im Baum)
@@ -282,6 +317,22 @@ export const openStructureModal = ({page, structure, lang: pageLang}) => {
         dom.create({parent: row, cssClassName: 'badge', text: lang.t('footerBadge')});
 
         const actions = dom.create({parent: row, cssClassName: 'row-actions structure-actions'});
+        // Seiteneinstellungen öffnen (Modal bleibt über der Struktur geöffnet)
+        iconButton({
+            parent: actions, icon: 'pageSettings', size: 'sm', title: lang.t('pageSettings'),
+            onClick: async () => {
+                const mod = await import('./PageSettings.js');
+                const res = await ajax.loadStructure();
+                const freshPages = res.pages || res;
+                const freshPage = freshPages.find(pg => pg.id === p.id) || p;
+                mod.openPageSettingsModal({
+                    page: freshPage,
+                    structure: {pages: freshPages, footerPages: res.footerPages || []},
+                    lang: pageLang,
+                    onSaved: reload,
+                });
+            },
+        });
         // Öffnen im Editor
         iconButton({
             parent: actions, icon: 'open', size: 'sm', title: lang.t('edit'),
